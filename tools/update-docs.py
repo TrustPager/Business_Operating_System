@@ -39,9 +39,11 @@ import sys
 import urllib.error
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path, PurePosixPath
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from help_markdown import article_file, help_readme, usable_slug  # noqa: E402
 from trustpager_api import (  # noqa: E402
     BOSError,
     emit_error_and_exit,
@@ -51,6 +53,12 @@ from trustpager_api import (  # noqa: E402
 
 VERSION_URL = "https://downloads.trustpager.net/kit/version.json"
 DOWNLOAD_HOST = "https://downloads.trustpager.net/"
+# The public help feed the website itself is built from. Articles are refreshed from it directly, so an
+# article published a minute ago is already on this computer.
+HELP_FEED = "https://edge.trustpager.net/functions/v1/help-center-public"
+MAX_FEED_BYTES = 8 * 1024 * 1024
+MAX_ARTICLE_BYTES = 2 * 1024 * 1024
+MAX_ARTICLE_FETCHES = 400
 DOCS_DIR = Path(os.environ.get("BOS_DOCS_DIR") or (Path.home() / ".claude" / "bos-docs"))
 STATE_FILE = "installed.json"
 PACKS = ("api-docs", "help-center")
@@ -64,12 +72,22 @@ def _is_offline() -> bool:
     return os.environ.get("BOS_OFFLINE", "").strip().lower() in {"1", "true", "yes", "on"}
 
 
+class _RefuseRedirects(urllib.request.HTTPRedirectHandler):
+    """The addresses above are checked before each download; a redirect would skip that check."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
+        raise urllib.error.URLError(f"the server redirected to {newurl}, which is not followed")
+
+
+_NO_REDIRECTS = urllib.request.build_opener(_RefuseRedirects)
+
+
 def _fetch(url: str, limit: int) -> bytes:
-    if not url.startswith(DOWNLOAD_HOST):
+    if not (url.startswith(DOWNLOAD_HOST) or url.startswith(HELP_FEED + "?")):
         raise BOSError(f"Refusing to download from an unexpected address: {url}")
     req = urllib.request.Request(url, headers={"User-Agent": "BusinessOperatingSystem/1.0"})
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with _NO_REDIRECTS.open(req, timeout=60) as resp:
             data = resp.read(limit + 1)
     except (urllib.error.URLError, TimeoutError, OSError) as e:
         raise BOSError(f"Could not download {url}. Check your internet connection. ({e})") from None
@@ -126,6 +144,73 @@ def _install(name: str, data: bytes) -> int:
     return len(members)
 
 
+def _write_text(path: Path, text: str) -> None:
+    """Write a file whole or not at all."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8", newline="\n")  # same line endings as the pack, on every system
+    os.replace(tmp, path)
+
+
+def refresh_help() -> dict:
+    """Bring the help articles up to the live help feed: fetch the articles that are new or changed
+    since the copy here, remove the ones that were taken down, and rewrite the list. One small request
+    when nothing changed."""
+    folder = DOCS_DIR / "help-center"
+    articles_dir = folder / "articles"
+    if not (folder / "README.md").exists():
+        return {"changed": 0, "removed": 0, "note": "help pack not installed"}
+    try:
+        listing = json.loads(_fetch(f"{HELP_FEED}?action=list", MAX_FEED_BYTES)).get("articles")
+    except (json.JSONDecodeError, AttributeError):
+        raise BOSError("The help feed could not be read; the articles here were left as they were.") from None
+    if not isinstance(listing, list):
+        raise BOSError("The help feed is not in the expected shape; the articles here were left as they were.")
+    live = {a["slug"]: a for a in listing
+            if isinstance(a, dict) and usable_slug(a.get("slug"))}
+    if len(live) < 50:
+        # A feed that suddenly lists almost nothing is a fault upstream, not 250 deleted articles.
+        raise BOSError("The help feed listed far fewer articles than expected; nothing was changed.")
+    try:
+        known = json.loads((folder / "index.json").read_text(encoding="utf-8"))
+        known = known if isinstance(known, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        known = {}
+    changed = [s for s, a in live.items()
+               if known.get(s) != a.get("updated_at") or not (articles_dir / f"{s}.md").exists()]
+    if len(changed) > MAX_ARTICLE_FETCHES:
+        raise BOSError("Too many articles changed at once; run with --force to download the whole pack again.")
+
+    def get(slug: str) -> dict | None:
+        try:
+            body = json.loads(_fetch(f"{HELP_FEED}?action=get&slug={slug}", MAX_ARTICLE_BYTES))
+            art = body.get("article") if isinstance(body, dict) else None
+            # The file name is the listed slug, which passed the check above, never the article's own.
+            return art if isinstance(art, dict) and art.get("slug") == slug else None
+        except (BOSError, json.JSONDecodeError):
+            return None
+
+    articles_dir.mkdir(parents=True, exist_ok=True)
+    fetched = 0
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        for slug, art in zip(changed, pool.map(get, changed)):
+            if art is None:
+                continue  # left as it was; tried again next time
+            _write_text(articles_dir / f"{slug}.md", article_file(art))
+            known[slug] = art.get("updated_at")
+            fetched += 1
+    removed = 0
+    for path in articles_dir.glob("*.md"):
+        if path.stem not in live:
+            path.unlink()
+            known.pop(path.stem, None)
+            removed += 1
+    if fetched or removed or set(known) != set(live):
+        known = {s: known.get(s) for s in live if s in known}
+        _write_text(folder / "README.md", help_readme(list(live.values())))
+        _write_text(folder / "index.json", json.dumps(known, indent=0, sort_keys=True) + "\n")
+    return {"changed": fetched, "removed": removed, "failed": len(changed) - fetched}
+
+
 def update(force: bool = False) -> dict:
     if _is_offline():
         raise BOSError("BOS is in offline mode (BOS_OFFLINE is set); the docs were not checked.")
@@ -155,6 +240,11 @@ def update(force: bool = False) -> dict:
         state[name] = {"sha256": sha, "files": files, "published_at": version.get("published_at")}
         (DOCS_DIR / STATE_FILE).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
         result["updated"].append({"pack": name, "files": files})
+    # The pack can be up to a day old; the live feed has the articles published since.
+    try:
+        result["help_articles"] = refresh_help()
+    except (OSError, UnicodeError, ValueError) as e:
+        raise BOSError(f"The help articles could not be refreshed ({e}); the ones here were left as they were.") from None
     return result
 
 
@@ -190,7 +280,12 @@ def main() -> None:
     else:
         for item in out["updated"]:
             print(f"updated {item['pack']}: {item['files']} files")
-        if not out["updated"]:
+        live = out.get("help_articles") or {}
+        if live.get("changed") or live.get("removed"):
+            print(f"help articles: {live.get('changed', 0)} new or changed, {live.get('removed', 0)} removed")
+        if live.get("failed"):
+            print(f"help articles: {live['failed']} could not be read and will be tried again next time")
+        if not out["updated"] and not live.get("changed") and not live.get("removed"):
             print("docs are up to date")
     print(f"folder: {out['folder']}")
 
