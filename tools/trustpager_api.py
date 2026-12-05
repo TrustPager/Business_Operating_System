@@ -85,11 +85,14 @@ from drivers.trustpager import (  # noqa: E402,F401
     api_patch,
     api_post,
     bulk_apply,
+    current_workspace,
     get_api_key,
     get_catalog,
     idempotent_post,
     inspect_endpoint,
     resolve_path,
+    set_workspace,
+    workspace_is_read_only,
 )
 from drivers.trustpager.auth import TP_SECRET_PATTERN as _TP_SECRET_PATTERN  # noqa: E402
 from kernel.runtime import reads as _reads  # noqa: E402
@@ -126,3 +129,17 @@ def paginate(path: str, max_pages: int | None = None,
              **params: Any) -> Iterator[dict[str, Any]]:
     """Yield every row across every page of a list endpoint. See kernel.runtime.reads."""
     return _reads.paginate(api_get, path, max_pages=max_pages, **params)
+
+
+# --- Picking a workspace from the command line ---------------------------------
+def add_workspace_arg(parser: Any) -> None:
+    """Give a script the standard `--workspace <name>` option (see drivers/trustpager/auth.py)."""
+    parser.add_argument(
+        "--workspace", default=None, metavar="NAME",
+        help="Work in a saved workspace other than your main one (a name from "
+             "\"workspaces\" in ~/.claude/bos.json). Leave off for your main workspace.")
+
+
+def use_workspace(args: Any) -> None:
+    """Apply the parsed `--workspace` option. Call once, right after parse_args()."""
+    set_workspace(getattr(args, "workspace", None))

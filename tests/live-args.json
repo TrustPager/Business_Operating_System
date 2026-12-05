@@ -1,0 +1,10 @@
+{
+  "audit-my-automations": {"time_limit": 1500},
+  "log-this-call": {"args": ["--query", "{contact_name}"]},
+  "send-email": {"args": ["--contact-id", "{contact_id}"]},
+  "show-me-how": {"args": ["--query", "send an invoice"]},
+  "why-didnt-it-fire": {"args": ["{automation_id}"]},
+  "prep-for-call": {"args": ["{opportunity_id}"]},
+  "wrap-up-a-call": {"args": ["{opportunity_id}", "--no-research"]},
+  "check-my-inbox": {"args": ["--days", "3"]}
+}

@@ -37,7 +37,7 @@ SKILL = "nurture-health"
 
 # Candidate catalog resource ids for the auto-queue resource, newest naming
 # first. resolve_path raises if an id is unknown, so we try in order.
-QUEUE_RESOURCE_CANDIDATES = ["event-queues", "auto-queues", "auto_queues", "event_queues"]
+QUEUE_RESOURCE_CANDIDATES = ["auto-sequences", "event-queues", "auto-queues", "auto_queues", "event_queues"]
 ENROLMENTS_PER_QUEUE_MAX_PAGES = 5      # cap so a huge queue can't run away
 EMAIL_LOG_SAMPLE_LIMIT = 500            # recent email logs to sample for engagement
 STALLED_GRACE_DAYS = 5                  # active + idle past next-step delay + this = stalled

@@ -1,0 +1,161 @@
+{
+  "_doc": "Offline fixture for `python tools/test-skill.py wrap-up-a-call`. All data is made up. The catalog is inline so the test needs no network, and --no-research keeps the website look-up off. --days is wide so the fixed dates below always sit inside the window. The WhatsApp reply shows what a key without that permission gets back.",
+
+  "args": ["opp-1", "--json", "--no-research", "--days", "36500"],
+
+  "catalog": {
+    "resources": [
+      {"id": "opportunities", "endpoints": [
+        {"method": "GET", "path": "/opportunities"},
+        {"method": "GET", "path": "/opportunities/:opportunity_id"},
+        {"method": "GET", "path": "/opportunities/:opportunity_id/activities"},
+        {"method": "GET", "path": "/opportunities/:opportunity_id/work-orders"}
+      ]},
+      {"id": "contacts", "endpoints": [
+        {"method": "GET", "path": "/contacts"},
+        {"method": "GET", "path": "/contacts/:contact_id"}
+      ]},
+      {"id": "pipelines", "endpoints": [
+        {"method": "GET", "path": "/pipelines"},
+        {"method": "GET", "path": "/pipelines/:pipeline_id/stages"}
+      ]},
+      {"id": "transcripts", "endpoints": [
+        {"method": "GET", "path": "/transcripts"},
+        {"method": "GET", "path": "/transcripts/:transcript_id"}
+      ]},
+      {"id": "phone", "endpoints": [
+        {"method": "GET", "path": "/phone/call-logs"},
+        {"method": "GET", "path": "/phone/call-logs/summary"}
+      ]},
+      {"id": "email", "endpoints": [
+        {"method": "GET", "path": "/email/threads"},
+        {"method": "GET", "path": "/email/threads/:thread_id/messages"}
+      ]},
+      {"id": "sms", "endpoints": [
+        {"method": "GET", "path": "/sms/conversations"},
+        {"method": "GET", "path": "/sms/conversations/:conversation_id/messages"}
+      ]},
+      {"id": "whatsapp", "endpoints": [
+        {"method": "GET", "path": "/whatsapp/conversations"},
+        {"method": "GET", "path": "/whatsapp/conversations/:conversation_id/messages"}
+      ]},
+      {"id": "company", "endpoints": [
+        {"method": "GET", "path": "/our-company/crm-settings"}
+      ]}
+    ]
+  },
+
+  "responses": {
+    "opportunities/opp-1": {
+      "data": {
+        "id": "opp-1", "name": "Kitchen fit-out quote", "status": "open",
+        "contact_id": "contact-1", "customer_id": "company-1",
+        "value": 4200, "currency": "AUD", "lead_source": "Website",
+        "tags": [{"name": "Quote"}], "notes": "Wants the work done before March.",
+        "metadata": {"budget": "5000", "old_field": "left over value"},
+        "contact": {"id": "contact-1", "first_name": "Jordan", "last_name": "Example",
+                    "email": "jordan@example.com", "phone": "+61491570006"},
+        "customer": {"id": "company-1", "name": "Example Kitchens"},
+        "products": [{"name": "Site measure", "quantity": 1, "unit_price": 150}],
+        "placements": [{
+          "pipeline_id": "pipe-1", "stage_id": "stage-2",
+          "crm_pipelines": {"id": "pipe-1", "name": "Sales"},
+          "crm_pipeline_stages": {"id": "stage-2", "name": "Call booked"}
+        }]
+      }
+    },
+    "contacts/contact-1": {
+      "data": {"id": "contact-1", "first_name": "Jordan", "last_name": "Example",
+               "email": "jordan@example.com", "phone": "+61491570006",
+               "job_title": "Owner", "alternate_emails": [], "alternate_phones": []}
+    },
+    "our-company/crm-settings": {
+      "data": {"custom_fields": {"deal": [
+        {"id": "budget", "label": "Budget", "type": "text", "section": "Qualifying"},
+        {"id": "start_date", "label": "Wanted start date", "type": "date", "section": "Qualifying"}
+      ]}}
+    },
+    "pipelines/pipe-1/stages": {
+      "data": [
+        {"id": "stage-1", "name": "New enquiry"},
+        {"id": "stage-2", "name": "Call booked"},
+        {"id": "stage-3", "name": "Quote sent"}
+      ]
+    },
+    "opportunities/opp-1/activities": {
+      "data": [
+        {"id": "act-1", "activity_type": "note", "subject": "Enquiry received",
+         "description": "Came in through the website form.", "created_at": "2026-05-01T01:00:00Z"}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "opportunities/opp-1/work-orders": {
+      "data": [
+        {"id": "wo-1", "schedule_date": "2026-05-20", "site_address": "1 Example Street",
+         "crm_work_order_statuses": {"label": "Booked"},
+         "data": {"deliverable": "Site measure"}}
+      ]
+    },
+    "transcripts/tr-1": {
+      "data": {
+        "id": "tr-1", "title": "Call with Jordan Example", "source": "phone-call",
+        "transcription_status": "completed", "occurred_at": "2026-05-02T02:00:00Z",
+        "duration_seconds": 185, "phone_call_log_id": "log-1",
+        "participants": [{"name": "Jordan Example", "phone": "+61491570006"}],
+        "transcript_text": "{\"summary\": \"Jordan wants a quote for a kitchen fit-out and a site measure next week.\", \"timeline\": [{\"username\": \"Team\", \"text\": \"Thanks for calling. What are you after?\"}, {\"username\": \"Jordan Example\", \"text\": \"A quote for a new kitchen. Budget is about five thousand.\"}]}"
+      }
+    },
+    "transcripts": {
+      "data": [
+        {"id": "tr-1", "title": "Call with Jordan Example", "source": "phone-call",
+         "transcription_status": "completed", "occurred_at": "2026-05-02T02:00:00Z",
+         "duration_seconds": 185, "phone_call_log_id": "log-1",
+         "participants": [{"name": "Jordan Example", "phone": "+61491570006"}]}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "phone/call-logs": {
+      "data": [
+        {"id": "log-1", "direction": "inbound", "from_number": "+61491570006", "to_number": "+61491570006",
+         "status": "completed", "duration": 185, "start_time": "2026-05-02T02:00:00Z", "transcript_id": "tr-1"},
+        {"id": "log-2", "direction": "outbound", "from_number": "+61491570006", "to_number": "0491 570 006",
+         "status": "no-answer", "duration": 0, "start_time": "2026-05-03T04:30:00Z", "transcript_id": null}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "email/threads/thread-1/messages": {
+      "data": [
+        {"id": "msg-2", "from_email": "team@example.com", "to_email": "jordan@example.com",
+         "subject": "Re: Kitchen quote", "text_body": "Thanks Jordan, we can measure up on Tuesday.",
+         "created_at": "2026-05-02T05:00:00Z"},
+        {"id": "msg-1", "from_email": "jordan@example.com", "to_email": "team@example.com",
+         "subject": "Kitchen quote", "text_body": "Can you send through a quote?",
+         "created_at": "2026-05-02T03:00:00Z"}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "email/threads": {
+      "data": [
+        {"id": "thread-1", "subject": "Kitchen quote", "last_message_at": "2026-05-02T05:00:00Z",
+         "last_message_preview": "Thanks Jordan, we can measure up on Tuesday."}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "sms/conversations/sms-1/messages": {
+      "data": [
+        {"id": "sms-msg-1", "direction": "outbound", "body": "Hi Jordan, confirming Tuesday 9am for the measure.",
+         "sent_at": "2026-05-03T00:10:00Z", "created_at": "2026-05-03T00:10:00Z"}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "sms/conversations": {
+      "data": [
+        {"id": "sms-1", "external_phone_number": "+61491570006", "last_message_at": "2026-05-03T00:10:00Z"}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "whatsapp/conversations": {
+      "error": "Your API key doesn't have permission for whatsapp/conversations (403 Forbidden)."
+    }
+  }
+}

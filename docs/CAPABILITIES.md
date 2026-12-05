@@ -57,6 +57,7 @@ Follow-ups, missed-call recovery, turning a call into notes and next steps, and 
 - **Audit My Data**: Find the gaps in your records: missing fields, likely duplicates, dormant records, and a fix checklist worst-first.
 - **Automate This**: Describe a repetitive task and get a working automation built for you: triggers, conditions, and ordered actions.
 - **Build Work Order Process**: Set up the statuses your jobs move through and the details captured at each step.
+- **Check My Inbox**: Check the workspace inbox
 - **Design Nurture Sequence**: Draft a multi-step email follow-up sequence in your voice, ready for you to review.
 - **Draft Reply**: Draft a reply to an email or text in your tone, with the context pulled in, ready for your approval.
 - **Follow-up Radar**: Surface the deals that have gone quiet and draft a personalised re-engagement message for each, for you to approve.
@@ -77,6 +78,8 @@ Follow-ups, missed-call recovery, turning a call into notes and next steps, and 
 - **Why Didn't It Fire**: Find the one real reason an automation did not do what you expected, plus the fix.
 - **Wire Nurture Sequence**: Push an approved set of follow-up drafts live in the right order so the sequence runs on its own.
 - **Work Order Radar**: Show the state of every job: what has stalled too long and what completed recently, stalls first.
+- **Wrap Up A Call**: After a sales or service call, pull everything about the opportunity into one file (call transcripts, emails, text messages, activity timeline, work orders, custom fields, stage) so Claude can propose the call note, field and stage updates, tasks and a follow-up email for you to approve
+- **Write A Script**: Turn any TrustPager job that takes more than one step into a small Python script that can be run again tomorrow, by chaining API calls through the shared engine
 
 ## 🎨 Look professional & market
 
@@ -148,6 +151,7 @@ Stress-testing a decision, writing a sharp brief or prompt, hiring and onboardin
 - **Find My Next Move**: Get the straight operator's read of your business: the one thing most in your way, the highest-leverage move to clear it shown from your own numbers, and a kept one-page plan.
 - **Five Day Challenge**: The 5-Day Owner-to-Operator Challenge
 - **Grill Me On This Decision**: Pressure-test a real decision before you commit: the assumptions, both cases at full strength, and a recommendation.
+- **Look It Up**: Answer any "how do I do this in TrustPager" or "can TrustPager do this" question from the real documentation, which lives on this computer as plain files and keeps itself current
 - **Onboard Team Member**: Set a new hire up with your team's standards baked in, so they follow the same process from day one.
 - **Plan My Roadmap**: See what to connect next: the tools and add-ons that would move you fastest toward your goal, in priority order, as a kept one-page roadmap.
 - **Plan My YouTube**: Turn your channel research into a real plan: a clear channel strategy and a pipeline of videos, each with an idea, an angle, a working title, and a thumbnail concept ready to script

@@ -44,7 +44,7 @@ def fetch(stale_days: int, quiet: bool) -> dict:
     now = now_utc()
     log(SKILL, "listing form submissions...", quiet=quiet)
 
-    subs = list(paginate(resolve_path("forms/submissions"), limit=100, max_pages=20))
+    subs = list(paginate(resolve_path("forms", path_contains="submissions"), limit=100, max_pages=20))
 
     funnel = {"sent": 0, "opened": 0, "in_progress": 0, "completed": 0,
               "expired": 0, "voided": 0, "draft": 0, "other": 0}

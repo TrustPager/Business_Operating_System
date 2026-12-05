@@ -187,6 +187,13 @@
     "requires_driver": "none",
     "status": "active"
   },
+  "check-my-inbox": {
+    "data_path": "mcp_tools",
+    "function_slot": "comms",
+    "requires_credential": "mcp",
+    "requires_driver": "trustpager",
+    "status": "active"
+  },
   "coach-my-calls": {
     "data_path": "reasoning_only",
     "function_slot": "strategy",
@@ -408,6 +415,13 @@
       "mcp__trustpager__send_email"
     ]
   },
+  "look-it-up": {
+    "data_path": "local",
+    "function_slot": "floor",
+    "requires_credential": "none",
+    "requires_driver": "none",
+    "status": "active"
+  },
   "make-it-happen": {
     "data_path": "mcp_tools",
     "function_slot": "crm",
@@ -561,15 +575,7 @@
     "status": "active",
     "uses_tools": [
       "mcp__trustpager__list_bookings",
-      "mcp__trustpager__get_booking",
-      "mcp__trustpager__search_contacts",
-      "mcp__trustpager__search_opportunities",
-      "mcp__trustpager__get_opportunity",
-      "mcp__trustpager__get_opportunity_activities",
-      "mcp__trustpager__list_transcripts",
-      "mcp__trustpager__get_opportunity_tasks",
-      "mcp__trustpager__get_contact",
-      "mcp__trustpager__get_opportunity_products"
+      "mcp__trustpager__get_booking"
     ]
   },
   "price-my-work": {
@@ -928,6 +934,13 @@
       "mcp__trustpager__send_work_status"
     ]
   },
+  "wrap-up-a-call": {
+    "data_path": "mcp_tools",
+    "function_slot": "crm",
+    "requires_credential": "mcp",
+    "requires_driver": "trustpager",
+    "status": "active"
+  },
   "write-a-job-ad": {
     "data_path": "reasoning_only",
     "function_slot": "people",
@@ -954,6 +967,13 @@
     "function_slot": "strategy",
     "requires_credential": "none",
     "requires_driver": "doclib",
+    "status": "active"
+  },
+  "write-a-script": {
+    "data_path": "fetch_rest",
+    "function_slot": "crm",
+    "requires_credential": "key",
+    "requires_driver": "trustpager",
     "status": "active"
   },
   "write-post-copy": {

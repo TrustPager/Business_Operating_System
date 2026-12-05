@@ -51,6 +51,14 @@ TOOLS_DIR = BOS_HOME / "tools"
 # The test suite asserts every tool a skill invokes is listed here, so this set
 # cannot silently drift out of sync.
 _ALLOWED_TOOLS: frozenset[str] = frozenset({
+    "api",
+    "find-capability",
+    "inspect-endpoint",
+    "journal",
+    "lint-skill",
+    "list-endpoints",
+    "test-skill",
+    "update-docs",
     "audit-contacts",
     "audit-pipeline",
     "channel_breakdown",
