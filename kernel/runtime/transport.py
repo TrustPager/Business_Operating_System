@@ -265,7 +265,7 @@ def request(cfg: DriverConfig, method: str, path: str,
                 "\nThis was a write and it may have gone through before the error. "
                 "Check whether it did before trying again, or it could happen twice."
             )
-        raise BOSError(message) from None
+        raise BOSError(message, status=e.code) from None
     except urllib.error.URLError as e:
         raise BOSError(
             f"Could not reach the API.\n"

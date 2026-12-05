@@ -243,6 +243,11 @@ def resolve_path(resource_id: str, method: str = "GET",
     # Narrow by sub-resource hint
     if path_contains:
         candidates = [c for c in candidates if path_contains in c.get("path", "")]
+        # Several matches: the one whose path ENDS with the segment is the one
+        # meant (/phone/call-logs, not /phone/call-logs/summary).
+        ending = [c for c in candidates if c.get("path", "").rstrip("/").endswith("/" + path_contains.strip("/"))]
+        if len(candidates) > 1 and len(ending) == 1:
+            candidates = ending
 
     if not candidates:
         raise BOSError(
@@ -339,6 +344,11 @@ def inspect_endpoint(resource_id: str, method: str = "GET",
                       if c.get("path", "").endswith("/search")]
     if path_contains:
         candidates = [c for c in candidates if path_contains in c.get("path", "")]
+        # Several matches: the one whose path ENDS with the segment is the one
+        # meant (/phone/call-logs, not /phone/call-logs/summary).
+        ending = [c for c in candidates if c.get("path", "").rstrip("/").endswith("/" + path_contains.strip("/"))]
+        if len(candidates) > 1 and len(ending) == 1:
+            candidates = ending
     if len(candidates) > 1 and not path_contains:
         natural_root = "/" + resource_id
         if action in ("list", "create"):

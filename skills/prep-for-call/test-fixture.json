@@ -1,0 +1,161 @@
+{
+  "_doc": "Offline fixture for `python tools/test-skill.py prep-for-call`. Made-up data only. The inline catalog means the test needs no network. The contact's phone is stored in local format on purpose, so the test covers turning it into +61491570006 before the SMS and WhatsApp sweep. The second transcript and the WhatsApp conversation are not linked to the contact, so the 'not linked' flag is covered too.",
+
+  "args": ["11111111-1111-4111-8111-111111111111"],
+
+  "catalog": {
+    "resources": [
+      {"id": "opportunities", "endpoints": [
+        {"method": "GET", "path": "/opportunities"},
+        {"method": "GET", "path": "/opportunities/:opportunity_id"},
+        {"method": "GET", "path": "/opportunities/:opportunity_id/activities"},
+        {"method": "GET", "path": "/opportunities/:opportunity_id/tasks"}
+      ]},
+      {"id": "contacts", "endpoints": [
+        {"method": "GET", "path": "/contacts"},
+        {"method": "GET", "path": "/contacts/:contact_id"},
+        {"method": "GET", "path": "/contacts/:contact_id/deals"},
+        {"method": "GET", "path": "/contacts/:contact_id/activities"}
+      ]},
+      {"id": "transcripts", "endpoints": [
+        {"method": "GET", "path": "/transcripts"},
+        {"method": "GET", "path": "/transcripts/:transcript_id"}
+      ]},
+      {"id": "sms", "endpoints": [
+        {"method": "GET", "path": "/sms/conversations"},
+        {"method": "GET", "path": "/sms/conversations/:conversation_id"},
+        {"method": "GET", "path": "/sms/conversations/:conversation_id/messages"}
+      ]},
+      {"id": "whatsapp", "endpoints": [
+        {"method": "GET", "path": "/whatsapp/conversations"},
+        {"method": "GET", "path": "/whatsapp/conversations/:conversation_id"},
+        {"method": "GET", "path": "/whatsapp/conversations/:conversation_id/messages"}
+      ]},
+      {"id": "email", "endpoints": [
+        {"method": "GET", "path": "/email/threads"},
+        {"method": "GET", "path": "/email/threads/:thread_id"}
+      ]}
+    ]
+  },
+
+  "responses": {
+    "opportunities/11111111-1111-4111-8111-111111111111": {
+      "data": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "Kitchen refit: Alex Sample",
+        "status": "open", "value": 12500, "currency": "AUD",
+        "contact_id": "22222222-2222-4222-8222-222222222222",
+        "customer_id": "33333333-3333-4333-8333-333333333333",
+        "lead_source": "Website form",
+        "notes": "Prefers a call after 3pm.",
+        "tags": [{"name": "kitchen"}],
+        "next_action_name": "Send quote", "next_action_date": "2026-06-05",
+        "created_at": "2026-05-20T01:00:00Z", "updated_at": "2026-06-01T03:00:00Z",
+        "contact": {"id": "22222222-2222-4222-8222-222222222222", "first_name": "Alex", "last_name": "Sample", "email": "alex@example.com", "phone": "0491 570 006"},
+        "customer": {"id": "33333333-3333-4333-8333-333333333333", "name": "Sample Homes", "email": "office@example.com", "phone": null},
+        "products": [
+          {"id": "p-1", "quantity": 1, "unit_price": 12500, "payment_status": "not_invoiced", "crm_products": {"name": "Kitchen refit package"}}
+        ],
+        "placements": [{
+          "crm_pipelines": {"name": "Sales"},
+          "crm_pipeline_stages": {"name": "Quote Requested", "is_won_stage": false, "is_lost_stage": false},
+          "stage_entered_at": "2026-05-28T02:00:00Z"
+        }]
+      },
+      "meta": {"url": "https://app.example.com/crm/opportunities/11111111-1111-4111-8111-111111111111"}
+    },
+    "opportunities/11111111-1111-4111-8111-111111111111/activities": {
+      "data": [
+        {"id": "a-1", "activity_type": "note", "subject": "Site visit booked", "description": "Alex wants stone benchtops and is comparing two quotes.", "created_at": "2026-05-22T04:00:00Z"},
+        {"id": "a-2", "activity_type": "email", "subject": "Quote request received", "description": "Came in through the website form.", "created_at": "2026-05-20T01:05:00Z"}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "opportunities/11111111-1111-4111-8111-111111111111/tasks": {
+      "data": [
+        {"id": "t-1", "title": "Send the kitchen quote", "status": "todo", "priority": "high", "due_date": "2026-06-05", "completed_at": null},
+        {"id": "t-2", "title": "Confirm site visit", "status": "completed", "priority": "medium", "due_date": "2026-05-21", "completed_at": "2026-05-21T02:00:00Z"}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "contacts/22222222-2222-4222-8222-222222222222": {
+      "data": {
+        "id": "22222222-2222-4222-8222-222222222222",
+        "first_name": "Alex", "last_name": "Sample",
+        "email": "alex@example.com", "phone": "0491 570 006", "landline": null,
+        "alternate_emails": [], "alternate_phones": [],
+        "job_title": "Owner", "city": "Brisbane", "state": "QLD", "country": "Australia",
+        "notes": "Met at the home show.", "source": "form_submission",
+        "email_unsubscribed": false, "sms_unsubscribed": false, "voice_unsubscribed": false, "whatsapp_unsubscribed": false,
+        "created_at": "2026-05-20T01:00:00Z"
+      }
+    },
+    "contacts/22222222-2222-4222-8222-222222222222/deals": {
+      "data": [
+        {"id": "11111111-1111-4111-8111-111111111111", "name": "Kitchen refit: Alex Sample", "status": "open", "created_at": "2026-05-20T01:00:00Z"},
+        {"id": "44444444-4444-4444-8444-444444444444", "name": "Bathroom repair: Alex Sample", "status": "won", "created_at": "2025-11-02T01:00:00Z"}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "transcripts": {
+      "data": [
+        {"id": "tr-1", "title": "Call with Alex Sample", "type": "phone_call", "occurred_at": "2026-05-30T05:00:00Z", "duration_seconds": 420,
+         "participants": [{"name": "Alex Sample", "role": "callee", "phone": "+61491570006"}],
+         "linked_entities": {"contacts": [{"id": "22222222-2222-4222-8222-222222222222"}], "deals": [], "customers": []}},
+        {"id": "tr-2", "title": "Call with +61491570006", "type": "phone_call", "occurred_at": "2026-05-25T00:30:00Z", "duration_seconds": 95,
+         "participants": [{"name": null, "role": "caller", "phone": "+61491570006"}],
+         "linked_entities": {"contacts": [], "deals": [], "customers": []}}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "transcripts/tr-1": {
+      "data": {"id": "tr-1", "title": "Call with Alex Sample",
+               "transcript_text": "{\"transcript_vtt\":\"WEBVTT\\n\\n1\\n00:00:01.000 --> 00:00:06.000\\nAlex Sample: We need the kitchen finished before the school holidays.\\n\\n2\\n00:00:06.500 --> 00:00:10.000\\nTeam: I will send the quote by Friday.\\n\",\"summary\":\"Alex needs the kitchen done before the school holidays. Quote promised by Friday.\"}",
+               "metadata": {}}
+    },
+    "transcripts/tr-2": {
+      "data": {"id": "tr-2", "title": "Call with +61491570006", "transcript_text": null,
+               "metadata": {"plain_transcript": "Hi, it is Alex, just checking you got my form. Call me back when you can."}}
+    },
+    "sms/conversations": {
+      "data": [
+        {"id": "sms-1", "external_phone_number": "+61491570006", "message_count": 2, "unread_count": 0,
+         "last_message_at": "2026-05-31T02:00:00Z", "last_message_preview": "Thanks, Friday works for me.",
+         "linked_entities": {"contacts": [{"id": "22222222-2222-4222-8222-222222222222"}], "deals": [], "customers": []}}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "sms/conversations/sms-1/messages": {
+      "data": [
+        {"id": "m-2", "direction": "inbound", "body": "Thanks, Friday works for me.", "sent_at": "2026-05-31T02:00:00Z", "sender_label": null},
+        {"id": "m-1", "direction": "outbound", "body": "Hi Alex, your quote will be with you Friday.", "sent_at": "2026-05-31T01:50:00Z", "sender_label": "Team"}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "whatsapp/conversations": {
+      "data": [
+        {"id": "wa-1", "external_phone_number": "+61491570006", "message_count": 1, "unread_count": 1,
+         "last_message_at": "2026-05-29T07:00:00Z", "last_message_direction": "inbound",
+         "last_message_preview": "Can you do stone benchtops?",
+         "linked_entities": {"contacts": [], "deals": [], "customers": []}}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "whatsapp/conversations/wa-1/messages": {
+      "data": [
+        {"id": "w-1", "direction": "inbound", "body": "Can you do stone benchtops?", "sent_at": "2026-05-29T07:00:00Z"}
+      ],
+      "pagination": {"has_more": false}
+    },
+    "email/threads": {
+      "data": [
+        {"id": "em-1", "subject": "Kitchen quote", "message_count": 3, "is_read": true,
+         "last_message_at": "2026-05-28T03:00:00Z", "last_message_direction": "inbound",
+         "last_message_preview": "Could you include the splashback in the price?",
+         "participants": [{"name": "Alex Sample", "email": "alex@example.com"}],
+         "linked_entities": {"contacts": [{"id": "22222222-2222-4222-8222-222222222222"}], "deals": [{"id": "11111111-1111-4111-8111-111111111111"}], "customers": []}}
+      ],
+      "pagination": {"has_more": false}
+    }
+  }
+}

@@ -48,7 +48,7 @@ def fetch(stale_days: int, quiet: bool) -> dict:
     now = now_utc()
     log(SKILL, "listing signing envelopes...", quiet=quiet)
 
-    envelopes = list(paginate(resolve_path("signing/envelopes"), limit=100, max_pages=20))
+    envelopes = list(paginate(resolve_path("signing", path_contains="envelopes"), limit=100, max_pages=20))
 
     funnel = {"sent": 0, "opened": 0, "signed": 0, "completed": 0,
               "declined": 0, "voided": 0, "expired": 0, "other": 0}

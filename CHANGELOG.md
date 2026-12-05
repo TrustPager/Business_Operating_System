@@ -10,6 +10,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
+- **The TrustPager documentation on your computer (`tools/update-docs.py`, `look-it-up`).** Every API endpoint and every help center article as plain files under `~/.claude/bos-docs/`, the same pages as docs.trustpager.com and the help center. The tool downloads only what changed, checks each download against its fingerprint and needs no key. The `look-it-up` skill has Claude search those files before answering a "how do I" or "can it" question.
+- **Three workflow scripts.** `check-my-inbox` (a running CSV of the workspace's emails and a callout of what is new), `prep-for-call` (a dossier and timeline for one person, sweeping calls, texts, WhatsApp and email by phone and address so unlinked history shows up) and `wrap-up-a-call` (everything from after a call in one file, ready for notes, updates and a follow-up). All three only read.
+- **`write-a-script`.** Teaches Claude to turn any multi-step job into a repeatable script on the shared engine.
+- **Named workspaces and a read-only mode.** `--workspace NAME` (or `TRUSTPAGER_WORKSPACE`) works in a saved workspace other than the main one; an entry marked read only, or `TRUSTPAGER_READ_ONLY=1`, makes the engine refuse every write.
+- **`tools/check-scripts-live.py`.** Runs every workflow script against a real workspace with writes refused, and says which ones broke.
+- **`BOSError.status`.** The HTTP status of a failed API call, so scripts no longer match on message text.
+
+### Fixed
+
+- `form-radar`, `signing-radar`, `nurture-health`, `missed-call-recovery` and `sweep-my-day` had stopped working after API changes; found by the live check and repaired. `resolve_path(..., path_contains=...)` now prefers the path that ends with the segment.
+
+### Added (earlier)
+
 - **`tools/api.py` — one command to call any TrustPager API endpoint.** A fixed, catalog-backed surface over the full REST API (by resource id or raw path, GET/POST/PATCH). Reads are free; writes require `--confirm`, are journaled, and surface a queued-for-approval (HTTP 202) response cleanly. This is the escape hatch for anything the named tools/skills don't wrap, and it sidesteps the MCP tool-manifest ranking limit entirely: a fixed command can never be "ranked out" of a chat client the way a deferred MCP tool can.
 - **`tools/find-capability.py` — "can TrustPager do X?" search.** Ranks every endpoint in the public catalog against a plain-English goal and prints the matches with a ready-to-run `api.py` command for each. Turns endpoint discovery from "scan 60+ resources" into "ask, get the command." Read-only (reads only the public catalog).
 

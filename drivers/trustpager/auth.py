@@ -89,30 +89,101 @@ TP_ERROR_MAP: dict[int | str, str] = {
 }
 
 
+# Reading a workspace by name
+# ---------------------------
+# One person often works in more than one workspace (their own business, a test
+# workspace, a client they manage). A script picks one with `--workspace <name>`
+# (or the TRUSTPAGER_WORKSPACE environment variable). Names are looked up in:
+#   1. the "workspaces" map in ~/.claude/bos.json:
+#        {"api_key": "...", "workspaces": {"demo": {"api_key": "..."}}}
+#   2. a keys file named by TRUSTPAGER_KEYS_FILE, shaped
+#        {"clients": {"<name>": {"key": "...", "_role": "client"}}}
+# An entry marked "_role": "client" (or "read_only": true) is someone else's
+# workspace: scripts may read it and are refused every write.
+_workspace: str | None = None
+
+
+def set_workspace(name: str | None) -> None:
+    """Pick the workspace every later call in this process talks to (None = the default key)."""
+    global _workspace
+    _workspace = (name or "").strip() or None
+
+
+def current_workspace() -> str | None:
+    return _workspace or (os.environ.get("TRUSTPAGER_WORKSPACE", "").strip() or None)
+
+
+def _read_json(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+
+def _workspace_entry(name: str) -> dict:
+    """The saved entry for a named workspace: {"api_key": ..., "read_only": bool}. Raises when unknown."""
+    known: list[str] = []
+    saved = _read_json(CONFIG_PATH).get("workspaces")
+    if isinstance(saved, dict):
+        known += list(saved)
+        entry = saved.get(name)
+        if isinstance(entry, dict) and (entry.get("api_key") or "").strip():
+            return {"api_key": entry["api_key"].strip(), "read_only": bool(entry.get("read_only"))}
+    keys_file = os.environ.get("TRUSTPAGER_KEYS_FILE", "").strip()
+    if keys_file:
+        clients = _read_json(Path(keys_file)).get("clients")
+        if isinstance(clients, dict):
+            known += list(clients)
+            entry = clients.get(name)
+            if isinstance(entry, dict) and (entry.get("key") or "").strip():
+                return {"api_key": entry["key"].strip(),
+                        "read_only": entry.get("_role") == "client" or bool(entry.get("read_only"))}
+    listed = ", ".join(sorted(set(known))) or "none saved yet"
+    raise BOSError(
+        f"No workspace named '{name}' is saved.\n"
+        f"Saved workspaces: {listed}\n"
+        f"Add one under \"workspaces\" in {CONFIG_PATH}, or leave --workspace off to use your main one."
+    )
+
+
+def workspace_is_read_only() -> bool:
+    """True when the picked workspace is marked as someone else's (reads only)."""
+    # TRUSTPAGER_READ_ONLY=1 refuses every write whatever the workspace: used by
+    # automated checks that must never change anything.
+    if os.environ.get("TRUSTPAGER_READ_ONLY", "").strip().lower() in {"1", "true", "yes", "on"}:
+        return True
+    name = current_workspace()
+    if not name or os.environ.get("TRUSTPAGER_API_KEY", "").strip():
+        return False
+    return _workspace_entry(name)["read_only"]
+
+
 def get_api_key() -> str:
     """Resolve the user's TrustPager API key.
 
-    Order: env var, then ~/.claude/bos.json. Raises BOSError with a fix-it
-    message if neither is set.
+    Order: the TRUSTPAGER_API_KEY env var, then the picked workspace (see
+    "Reading a workspace by name" above), then ~/.claude/bos.json. Raises
+    BOSError with a fix-it message if none is set.
     """
     env = os.environ.get("TRUSTPAGER_API_KEY", "").strip()
     if env:
         return env
 
+    name = current_workspace()
+    if name:
+        return _workspace_entry(name)["api_key"]
+
     if CONFIG_PATH.exists():
-        try:
-            config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-            key = (config.get("api_key") or "").strip()
-            if key:
-                return key
-        except (json.JSONDecodeError, OSError):
-            pass  # Fall through to friendly error
+        key = (_read_json(CONFIG_PATH).get("api_key") or "").strip()
+        if key:
+            return key
 
     raise BOSError(
         "TrustPager API key not found.\n"
         "\n"
         "Fix it with one of:\n"
-        f"  - Set TRUSTPAGER_API_KEY in your shell environment, or\n"
+        "  - Set TRUSTPAGER_API_KEY in your shell environment, or\n"
         f"  - Re-run the BOS installer to create {CONFIG_PATH}, or\n"
         "  - Create the file manually with the JSON shape:\n"
         '      {"api_key": "<paste your tp_live_... key here>"}'

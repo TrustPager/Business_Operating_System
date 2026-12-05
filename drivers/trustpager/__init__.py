@@ -48,7 +48,10 @@ from drivers.trustpager.auth import (  # noqa: E402
     CONFIG_PATH,
     TP_ERROR_MAP,
     TP_SECRET_PATTERN,
+    current_workspace,
     get_api_key,
+    set_workspace,
+    workspace_is_read_only,
 )
 from drivers.trustpager.catalog import (  # noqa: E402
     API_BASE,
@@ -168,6 +171,18 @@ def _request(method: str, path: str, params: dict[str, Any] | None = None,
     key ordering all live in the kernel transport now. We upgrade the kernel's
     plain ApprovalPending into the TrustPager subclass so poll()/executed work.
     """
+    # A few POSTs only read (a search, a report query): they are allowed in a
+    # read-only run. Everything else that is not a GET is refused.
+    # A path carrying its own "?" or "#" is never treated as one of them, so a
+    # query string cannot be used to dress a write up as a search.
+    reads_by_post = (method.upper() == "POST" and "?" not in path and "#" not in path
+                     and path.strip("/").endswith(("/search", "reports/query")))
+    if method.upper() not in _transport.SAFE_TO_REPEAT_METHODS and not reads_by_post and workspace_is_read_only():
+        raise BOSError(
+            f"Refused {method} {path}: this run is read only"
+            + (f" (the workspace '{current_workspace()}' is saved as someone else's)" if current_workspace() else "")
+            + ". Nothing was changed."
+        )
     result = _transport.request(TP_CFG, method, path, params=params, body=body,
                                 timeout=timeout, extra_headers=extra_headers)
     return _to_tp_approval(result)
@@ -272,6 +287,9 @@ __all__ = [
     "inspect_endpoint",
     "api_call_by_resource",
     "get_api_key",
+    "set_workspace",
+    "current_workspace",
+    "workspace_is_read_only",
     "API_BASE",
     "CATALOG_URL",
     "CATALOG_CACHE_PATH",
