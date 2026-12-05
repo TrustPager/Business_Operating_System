@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Show the BOS write journal — the audit trail of every change BOS made.
+"""Show the BOS write journal: the audit trail of every change BOS made.
 
 Every write BOS issues to your TrustPager workspace (create / update / send /
 trigger, and anything queued for approval) is appended to a local journal at
 ~/.claude/bos-journal/YYYY-MM-DD.jsonl by the shared API library. Reads are
 NOT journaled. This is what makes the "BOS logs what it did" promise real and
-inspectable — nothing leaves your machine, and you can always see the trail.
+inspectable: nothing leaves your machine, and you can always see the trail.
 
 When to use:
 - "What did BOS change today / this week?"
@@ -14,7 +14,7 @@ When to use:
 - Handing a clean change-list to a teammate or your own records.
 
 What each line records:
-    ts, method (POST/PATCH), path, status (ok | approval_pending | error),
+    ts, method (POST, PATCH, PUT or DELETE), path, status (ok | approval_pending | error),
     result_id, approval_id, error (if any), body_summary (truncated payload).
 
 Usage:
@@ -123,13 +123,13 @@ def main() -> int:
     if not entries:
         where = "today" if not (args.since or args.tail) else "the selected range"
         print(f"No BOS writes journaled for {where}.")
-        print(f"(Journal dir: {JOURNAL_DIR} — set BOS_JOURNAL=0 to disable journaling.)")
+        print(f"(Journal dir: {JOURNAL_DIR}; set BOS_JOURNAL=0 to disable journaling.)")
         return 0
 
     ok = sum(1 for e in entries if e.get("status") == "ok")
     pend = sum(1 for e in entries if e.get("status") == "approval_pending")
     err = sum(1 for e in entries if e.get("status") == "error")
-    print(f"BOS write journal — {len(entries)} writes  "
+    print(f"BOS write journal: {len(entries)} writes  "
           f"({ok} done, {pend} awaiting approval, {err} failed)\n")
     for e in entries:
         print(_fmt(e))

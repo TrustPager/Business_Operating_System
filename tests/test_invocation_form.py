@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Guard: tool invocations in skills and commands must use the signpost form.
 
-Checks all skills/**/SKILL.md and commands/*.md and asserts:
+Checks all skills/**/SKILL.md, extras/skills/**/SKILL.md and commands/*.md and asserts:
 
   (a) No bare 'python tools/' invocation (no path-relative call).
   (b) No '${CLAUDE_PLUGIN_ROOT}/tools/' invocation (the old portable form
@@ -35,6 +35,8 @@ CONNECTED_SKILL_FORM = re.compile(r'python\s+~/.claude/bos-run\.py\s+(?!tool\s)\
 def _skill_and_command_files():
     files = []
     for path in REPO_ROOT.glob("skills/**/SKILL.md"):
+        files.append(path)
+    for path in REPO_ROOT.glob("extras/skills/**/SKILL.md"):
         files.append(path)
     for path in REPO_ROOT.glob("commands/*.md"):
         files.append(path)

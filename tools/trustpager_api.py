@@ -1,4 +1,4 @@
-"""Compatibility shim — the real homes are `kernel/runtime/` (vendor-neutral)
+"""Compatibility shim: the real homes are `kernel/runtime/` (vendor-neutral)
 and `drivers/trustpager/` (TrustPager). Kept so existing `skills/*/fetch.py`
 imports keep working.
 
@@ -11,15 +11,16 @@ Every name below is re-exported (NOT redefined) from its one true home:
     kernel.runtime.offline     -> is_offline      (semi-private alias _is_offline)
     kernel.runtime.redaction   -> redact          (semi-private alias _redact)
     kernel.runtime.journal     -> JOURNAL_DIR
-    drivers.trustpager         -> api_get, api_post, api_patch, idempotent_post,
-                                   bulk_apply, resolve_path, get_catalog,
+    drivers.trustpager         -> api_get, api_post, api_patch, api_put,
+                                   api_delete, idempotent_post, is_read_by_post,
+                                   bulk_apply, resolve_path, fill_path, get_catalog,
                                    inspect_endpoint, api_call_by_resource,
                                    get_api_key, ApprovalPending, TP_CFG, API_BASE,
                                    CATALOG_URL, CATALOG_CACHE_PATH, CONFIG_PATH,
                                    APPROVAL_URL
 
 The only two names DEFINED here (not re-exported) are `parallel_get` /
-`paginate` — thin wrappers over kernel.runtime.reads that preserve a test seam
+`paginate`: thin wrappers over kernel.runtime.reads that preserve a test seam
 (see below).
 
 A skill script reaches these unchanged:
@@ -70,7 +71,7 @@ from kernel.runtime.redaction import redact as _redact  # noqa: E402,F401
 
 # --- TrustPager driver re-exports --------------------------------------------
 # Importing drivers.trustpager constructs TP_CFG, whose DriverConfig.__post_init__
-# registers the tp_ secret pattern with the redaction registry — the SOLE
+# registers the tp_ secret pattern with the redaction registry: the SOLE
 # registration point.
 from drivers.trustpager import (  # noqa: E402,F401
     API_BASE,
@@ -81,15 +82,19 @@ from drivers.trustpager import (  # noqa: E402,F401
     CONFIG_PATH,
     TP_CFG,
     api_call_by_resource,
+    api_delete,
     api_get,
     api_patch,
     api_post,
+    api_put,
     bulk_apply,
     current_workspace,
+    fill_path,
     get_api_key,
     get_catalog,
     idempotent_post,
     inspect_endpoint,
+    is_read_by_post,
     resolve_path,
     set_workspace,
     workspace_is_read_only,
@@ -107,7 +112,7 @@ from kernel.runtime.redaction import _snapshot_patterns as _redaction_snapshot  
 if not any(src == _TP_SECRET_PATTERN for src, _ in _redaction_snapshot()):
     raise RuntimeError(
         "trustpager_api: TP_SECRET_PATTERN is not registered with the redaction "
-        "registry — importing drivers.trustpager no longer registers it "
+        "registry: importing drivers.trustpager no longer registers it "
         "(DriverConfig.__post_init__). Fix the driver import before shipping."
     )
 

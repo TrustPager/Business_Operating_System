@@ -58,6 +58,8 @@ Read `kernel/registry.json` (resolve via the plugin root; it sits beside the
 - `data_path` — `reasoning_only` / `local` lean keyless; `mcp_tools` /
   `fetch_rest` need a connection.
 - `status` — only show `active`. Skip anything `deprecated` or `removed`.
+- `pack`: present only on the **optional extras pack** (`pack: extras`): video,
+  social content, ads and general coaching. These are not installed by default.
 
 Split every active capability into two buckets:
 - **Works right now (keyless):** `requires_credential: none` AND `requires_driver`
@@ -65,6 +67,10 @@ Split every active capability into two buckets:
   accounts.
 - **Unlocks on connect:** everything else (`requires_credential: mcp`/`key`, or a
   remote driver like `trustpager`).
+
+Set the extras aside first: an entry with `pack: extras` goes in the two buckets
+only when it is already installed (`~/.claude/skills/<name>/SKILL.md` exists).
+The rest are the optional extras, offered in Step 3's closing line.
 
 Don't show the owner the field names or the file — they're for you. Translate.
 
@@ -122,6 +128,19 @@ Then the second half, framed as *more*, never as a gap:
 
 List the connect-only groups the same way (sending follow-ups automatically,
 live invoice tracking, reading your real pipeline, logging calls to the record).
+
+Then one short line for the optional extras that aren't installed, as outcomes
+grouped loosely (videos and thumbnails, social posts and content plans, ad plans,
+a second opinion on a big decision):
+
+> And a few optional extras I can add any time, like making videos, social posts
+> and ad plans. Just say which.
+
+When they pick one, you do not need to install anything to use it: read
+`<bos_home>/extras/skills/<name>/SKILL.md` (`bos_home` is in `~/.claude/bos.json`)
+and follow it. Offer once to add it for good; on yes, run
+`python tools/setup.py --skip-deps --extra <name>` from the BOS folder yourself and
+tell them it loads after a restart.
 
 ## Step 4 — The CRM / TrustPager beat (only here, only open-ended)
 Because the owner asked what more is possible, this is the one place you may name a

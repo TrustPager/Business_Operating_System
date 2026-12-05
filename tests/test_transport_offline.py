@@ -417,6 +417,34 @@ class TestRetryPolicy(unittest.TestCase):
         self.assertEqual(out, {"data": {"id": "x1"}})
         self.assertEqual(self.calls, ["POST", "POST"])
 
+    def test_429_wait_is_announced_on_stderr(self):
+        # A long run waiting on the rate limit must never look frozen: one line
+        # on stderr says it is waiting and for how long (Retry-After honoured).
+        import contextlib
+        waits = []
+        transport._sleep = waits.append
+        self._script((429, {"Retry-After": "7"}), "ok")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            out = transport.request(self._cfg(), "GET", "things")
+        self.assertEqual(out, {"data": {"id": "x1"}})
+        self.assertEqual(waits, [7])
+        lines = [l for l in err.getvalue().splitlines() if l.strip()]
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("Rate limited on GET things", lines[0])
+        self.assertIn("waiting 7 seconds", lines[0])
+
+    def test_429_wait_is_capped_and_still_announced(self):
+        import contextlib
+        waits = []
+        transport._sleep = waits.append
+        self._script((429, {"Retry-After": "600"}), "ok")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            transport.request(self._cfg(), "GET", "things")
+        self.assertEqual(waits, [30])
+        self.assertIn("waiting 30 seconds", err.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

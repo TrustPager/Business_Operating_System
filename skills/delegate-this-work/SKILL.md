@@ -78,7 +78,8 @@ If this is the second-plus time the operator has delegated the same work, or
 they say "every week", the durable move is the delegation loop
 (business-method.md §12.1): the owner documents the checklist while doing it,
 demonstrates, then the assignee duplicates against a rubric. Point at
-`/write-a-policy` or `/sync-team-standards` for the checklist, and treat the
+`/sync-team-standards` (or `write-a-policy` from the optional extras pack) for the
+checklist, and treat the
 manager follow-up this skill already sets as the duplicate check: feedback on
 the single lowest-scoring item, expecting the checklist to get a competent
 person to about 80% (§12.1, directional).

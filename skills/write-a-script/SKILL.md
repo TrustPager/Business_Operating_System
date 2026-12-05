@@ -66,14 +66,16 @@ Put it in `skills/<job-name>/fetch.py` (copy the shape of
    from pathlib import Path
    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "tools"))
    from trustpager_api import (
-       ApprovalPending, BOSError, add_workspace_arg, api_get, api_patch, api_post,
-       bulk_apply, emit_error_and_exit, emit_json, force_utf8_stdout,
-       idempotent_post, paginate, parallel_get, resolve_path, use_workspace,
+       ApprovalPending, BOSError, add_workspace_arg, api_delete, api_get, api_patch,
+       api_post, api_put, bulk_apply, emit_error_and_exit, emit_json, fill_path,
+       force_utf8_stdout, idempotent_post, paginate, parallel_get, resolve_path,
+       use_workspace,
    )
    ```
 
 3. `paginate(path, ...)` for every list, `parallel_get([...])` for several reads
-   at once, `bulk_apply(fn, items)` for a write across many records.
+   at once, `bulk_apply(fn, items)` for a write across many records. Paths come from
+   `resolve_path(...)` (`ids=2` for a record inside a record); `fill_path(path, id, ...)` fills them.
 4. Nothing fixed inside the script: no ids, no names, no folders. Everything the
    person might change is an option with a sensible default. Files it writes go
    under `./trustpager-work/<job-name>/` unless `--out` says otherwise.

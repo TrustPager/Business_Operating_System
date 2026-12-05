@@ -20,6 +20,7 @@ How it stays location-independent:
 Usage (direct):
     python tools/run.py <skill-name> [args...]      # e.g. sweep-my-day
     python tools/run.py --list                      # show runnable skills
+    python tools/run.py --extras                    # list the optional extras pack
     python tools/run.py tool <toolname> [args...]   # e.g. tool finance_calc pmt --rate 0.01
 
 Signpost form (from any directory):
@@ -28,6 +29,10 @@ Signpost form (from any directory):
 
 Extra args after <skill-name> or <toolname> are forwarded verbatim to the
 skill's fetch.py or tool script.
+
+Skills and tools are found in the default set first (skills/, tools/), then in
+the optional extras pack (extras/skills/, extras/tools/), so an extra keeps
+running the same way whether or not it was installed into ~/.claude/skills.
 (e.g. `draft-reply --hours 48`, `tool finance_calc pmt --rate 0.01 --nper 12 --pv 10000`)
 """
 
@@ -42,6 +47,14 @@ from pathlib import Path
 BOS_HOME = Path(__file__).resolve().parent.parent
 SKILLS_DIR = BOS_HOME / "skills"
 TOOLS_DIR = BOS_HOME / "tools"
+
+sys.path.insert(0, str(TOOLS_DIR))
+from skill_paths import (  # noqa: E402  (path set above)
+    extras_skill_names,
+    find_skill_dir,
+    find_tool,
+    iter_skills,
+)
 
 # The tools a skill may invoke through the signpost `tool` mode. An allowlist
 # (defence in depth): every file in tools/ is BOS's own code, but the launcher
@@ -61,7 +74,7 @@ _ALLOWED_TOOLS: frozenset[str] = frozenset({
     "update-docs",
     "audit-contacts",
     "audit-pipeline",
-    "channel_breakdown",
+    "channel_breakdown",  # extras/tools
     "check-install",
     "dump-crm-bundle",
     "finance_calc",
@@ -69,16 +82,16 @@ _ALLOWED_TOOLS: frozenset[str] = frozenset({
     "lint-sequence",
     "markitdown_convert",
     "setup_claude_config",
-    "sync-brand",
+    "sync-brand",  # extras/tools
     "write_docx",
     "write_xlsx",
 })
 
 
 def _runnable() -> list[str]:
-    if not SKILLS_DIR.is_dir():
-        return []
-    return sorted(d.name for d in SKILLS_DIR.iterdir() if (d / "fetch.py").is_file())
+    """Every skill with a fetch.py, default set and extras pack together."""
+    return sorted(name for name, d, _pack in iter_skills(BOS_HOME)
+                  if (d / "fetch.py").is_file())
 
 
 def _unsafe_toolname(toolname: str) -> bool:
@@ -111,11 +124,13 @@ def _dispatch_tool(argv: list[str]) -> int:
         print(f"      allowed: {', '.join(sorted(_ALLOWED_TOOLS))}", file=sys.stderr)
         return 2
 
-    tool_file = TOOLS_DIR / (toolname if toolname.endswith(".py") else toolname + ".py")
+    filename = toolname if toolname.endswith(".py") else toolname + ".py"
+    tool_file = find_tool(filename, BOS_HOME)
 
-    if not tool_file.is_file():
+    if tool_file is None:
         print(f"[err] tool '{toolname}' not found.", file=sys.stderr)
-        print(f"      looked in: {tool_file}", file=sys.stderr)
+        print(f"      looked in: {TOOLS_DIR / filename} and the extras pack",
+              file=sys.stderr)
         return 2
 
     # Run in a child process and pass its exit code straight back.
@@ -208,6 +223,10 @@ def main(argv: list[str]) -> int:
         names = _runnable()
         print("\n".join(names) if names else "(no skills with a fetch.py found)")
         return 0
+    if argv[0] == "--extras":
+        names = extras_skill_names(BOS_HOME)
+        print("\n".join(names) if names else "(no extras pack found)")
+        return 0
 
     if argv[0] == "tool":
         return _dispatch_tool(argv[1:])
@@ -216,7 +235,12 @@ def main(argv: list[str]) -> int:
         return _dispatch_journal_write(argv[1:])
 
     name = argv[0]
-    fetch = SKILLS_DIR / name / "fetch.py"
+    if _unsafe_toolname(name):
+        print(f"[err] unsafe skill name '{name}': must be a bare folder name with no path separators or '..'.",
+              file=sys.stderr)
+        return 2
+    skill_dir = find_skill_dir(name, BOS_HOME)
+    fetch = (skill_dir or SKILLS_DIR / name) / "fetch.py"
     if not fetch.is_file():
         print(f"[err] no fetcher for skill '{name}'.", file=sys.stderr)
         print(f"      looked in: {fetch}", file=sys.stderr)

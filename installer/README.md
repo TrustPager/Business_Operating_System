@@ -29,6 +29,12 @@ This npm package is a thin bootstrapper. The real system is the public repo at
    writes the `~/.claude/bos-run.py` signpost, copies the skills and commands
    into `~/.claude/`, and registers the keyless research connector.
 
+The default install is the set of skills that run a business on TrustPager.
+An optional extras pack (video, social content, ads, general coaching) stays on
+disk and installs only when you ask: `bos init --with-extras` for all of it, or
+`--extra <name>` for one. The choice is remembered, and `bos update` never
+removes a skill you already have.
+
 Requires **Node 16+** and **Python 3.10+**.
 
 ## Commands
@@ -48,6 +54,8 @@ Requires **Node 16+** and **Python 3.10+**.
 | `--ref <branch>` | `main` | Branch / snapshot to install. |
 | `--force` | — | Overwrite an existing TrustPager key during setup. |
 | `--skip-deps` | — | Skip the document-library install. |
+| `--with-extras` | off | Also install the optional extras pack. Remembered for later updates. |
+| `--extra <name>` | off | Add one skill from the extras pack (repeatable). Remembered for later updates. |
 
 ## Connect TrustPager (optional)
 

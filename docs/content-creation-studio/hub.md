@@ -19,7 +19,7 @@ keys on the default path.
 
 | Module | Folder | What it makes | Status |
 |---|---|---|---|
-| **Motion** (video engine) | `studio/motion/` | Brand-driven motion-graphics video (MP4) from a `<slug>.scenes.json` plan. Faceless today; talking-head and product-demo are later phases. | Module one — shipping |
+| **Motion** (video engine) | `extras/studio/motion/` | Brand-driven motion-graphics video (MP4) from a `<slug>.scenes.json` plan. Faceless today; talking-head and product-demo are later phases. | Module one — shipping |
 
 Future modules (voiceover, audio, and others named in the spec) attach under the
 same hub brand as they ship. This table is the registry; add a row when a module
@@ -27,12 +27,12 @@ lands rather than describing modules in prose that rots.
 
 ## How a module attaches
 
-A module is a direct child of `studio/` with its own `public/` folder, and it:
+A module is a direct child of `extras/studio/` with its own `public/` folder, and it:
 
 1. **Shares the BOS brand system.** It reads the root `brand/brand.json` through
    its own `src/brand.js` loader (byte-identical pattern to the still studios), so
    editing the brand once — or running `/brand-my-workspace` — reskins every
-   module. `tools/sync-brand.py` auto-discovers any `studio/<module>/` that has a
+   module. `extras/tools/sync-brand.py` auto-discovers any `extras/studio/<module>/` that has a
    `public/` and pushes the logo + favicons on dev-server restart, no code change.
 2. **Speaks the shared file contract.** It reads the same `<slug>.script.json`
    and emits the same `<slug>.timing.json` shape as the rest of the content
@@ -57,4 +57,4 @@ Motion module:
   the owner reacts to, iterate one change at a time, then package for publishing.
 
 The render engine and its contracts live in
-[`../../studio/motion/CLAUDE.md`](../../studio/motion/CLAUDE.md).
+[`../../extras/studio/motion/CLAUDE.md`](../../extras/studio/motion/CLAUDE.md).

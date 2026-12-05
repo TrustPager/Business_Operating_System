@@ -48,11 +48,23 @@ Setup runs automatically and:
 1. Installs the document libraries (Word, Excel, PDF read and write). One-time. Uses the same Python interpreter you ran it with, so there's no version mismatch on Windows.
 2. Writes `~/.claude/bos.json` recording this clone's location (kept owner-only readable, since it can later hold your API key).
 3. Writes `~/.claude/bos-run.py`, the signpost that lets every skill call its tools from any working directory.
-4. Copies the skills and commands into `~/.claude/skills/` and `~/.claude/commands/` so Claude Code discovers them without a plugin store or marketplace.
+4. Copies the skills and commands into `~/.claude/skills/` and `~/.claude/commands/` so Claude Code discovers them without a plugin store or marketplace. This is the default set: the skills that run a business on TrustPager, plus the weekly money and paperwork jobs. The optional extras pack stays on disk (see below).
 5. Registers the keyless hosted Firecrawl web-research connector, so researching a business from just its name or website works on day one.
-6. Seeds a neutral brand kit (`brand/brand.json`) if you don't have one yet, ready for `/brand-my-workspace` to fill in.
+6. Seeds a neutral brand kit (`brand/brand.json`) if you don't have one yet, ready for the `brand-my-workspace` extra to fill in.
 
 **At the key prompt, press Enter to skip.** The keyless floor installs completely. You can connect TrustPager later without re-running setup from scratch.
+
+### Optional: the extras pack
+
+Video and YouTube, social media content, ads, and general business coaching (decisions, roadmaps, referrals, job ads, policies, prompts) live in `extras/` and are not installed by default, so the everyday set stays light. Your assistant can use any of them straight from that folder when you ask, and offers to add the ones you like. To install them yourself:
+
+```
+python tools/setup.py --with-extras              # the whole pack
+python tools/setup.py --extra make-thumbnail     # just one (repeat --extra for more)
+python tools/run.py --extras                     # list what the pack holds
+```
+
+Both choices are remembered in `~/.claude/bos.json`, so later updates keep them. The render studios for videos, thumbnails and social graphics are in `extras/studio/`.
 
 ### Step 3. Verify
 
@@ -150,7 +162,9 @@ python tools/setup.py
 
 Setup is idempotent. It refreshes BOS-owned skills and commands in `~/.claude/`, updates the signpost if the clone moved, seeds any new blank-canvas brand defaults, and prints a `[refresh]` line for each skill it updates. It never touches your TrustPager key or any skill you placed there yourself.
 
-**Your brand is safe across updates.** Your brand kit (`brand/brand.json`, your logo and favicons) is yours: it is not tracked by git, so `git pull` never overwrites it. A fresh install seeds a neutral blank canvas from `brand/defaults/`; once you set your brand with `/brand-my-workspace`, updates leave it alone.
+**Updating never removes a skill.** If you installed BOS before the extras pack existed, the skills that have since moved into it (video, social, ads, coaching) are still yours: setup keeps refreshing them from `extras/skills/` on every update, exactly as before. Extras you opted into with `--with-extras` or `--extra` stay too.
+
+**Your brand is safe across updates.** Your brand kit (`brand/brand.json`, your logo and favicons) is yours: it is not tracked by git, so `git pull` never overwrites it. A fresh install seeds a neutral blank canvas from `brand/defaults/`; once you set your brand with the `brand-my-workspace` extra, updates leave it alone.
 
 Run `python tools/check-install.py` afterward to confirm the floor is still green.
 

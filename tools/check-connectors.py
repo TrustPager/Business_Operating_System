@@ -258,17 +258,20 @@ MAX_BYTES = 2_000_000
 
 
 def _skill_bodies(root: Path | None = None) -> list[tuple[Path, str]]:
-    """Every skills/*/SKILL.md as (relative-path, text). Skips build/vendor dirs.
+    """Every skills/*/SKILL.md and extras/skills/*/SKILL.md as (relative-path,
+    text). Skips build/vendor dirs. The extras pack is scanned like the default
+    set, so an optional skill (run-my-ads) is held to the same contract.
 
     ``root`` defaults to the module-level REPO_ROOT, read live (not bound at def
     time) for the same reason as ``_load_driver_dicts``."""
     if root is None:
         root = REPO_ROOT
     bodies: list[tuple[Path, str]] = []
-    skills_dir = root / "skills"
-    if not skills_dir.is_dir():
-        return bodies
-    for skill_md in sorted(skills_dir.glob("*/SKILL.md")):
+    skill_mds: list[Path] = []
+    for skills_dir in (root / "skills", root / "extras" / "skills"):
+        if skills_dir.is_dir():
+            skill_mds.extend(sorted(skills_dir.glob("*/SKILL.md")))
+    for skill_md in skill_mds:
         rel = skill_md.relative_to(root)
         if any(part in SKIP_DIRS for part in rel.parts):
             continue

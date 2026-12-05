@@ -1,17 +1,17 @@
 # YouTube Thumbnail Method — distilled from 22+ design iterations
 
 The canonical knowledge for designing tutorial-video thumbnails using the
-bundled studio at `studio/thumbnails/`. This is the operator-facing
+bundled studio at `extras/studio/thumbnails/`. This is the operator-facing
 summary; the full rules live inline in the studio's three source files
 (deliberately co-located with the code they describe so corrections
 don't drift):
 
-- [`studio/thumbnails/YOUTUBE_TITLES.md`](../studio/thumbnails/YOUTUBE_TITLES.md)
+- [`extras/studio/thumbnails/YOUTUBE_TITLES.md`](../studio/thumbnails/YOUTUBE_TITLES.md)
   — YouTube title patterns + lint rules
-- [`studio/thumbnails/src/templates/YouTubeThumbnail.jsx`](../studio/thumbnails/src/templates/YouTubeThumbnail.jsx)
+- [`extras/studio/thumbnails/src/templates/YouTubeThumbnail.jsx`](../studio/thumbnails/src/templates/YouTubeThumbnail.jsx)
   (JSDoc lines 1-250) — Canonical layout, brand palette, headline writing
   guide, common mistakes
-- [`studio/thumbnails/src/templates/heroes/index.js`](../studio/thumbnails/src/templates/heroes/index.js)
+- [`extras/studio/thumbnails/src/templates/heroes/index.js`](../studio/thumbnails/src/templates/heroes/index.js)
   (header comment) — Hero family patterns, anti-patterns
 
 When in doubt, the inline rules win. This file is the executive summary.

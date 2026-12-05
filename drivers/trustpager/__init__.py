@@ -1,22 +1,22 @@
-"""TrustPager driver — the ONE DriverConfig + bound api_* over the kernel.
+"""TrustPager driver: the ONE DriverConfig + bound api_* over the kernel.
 
 This is where the vendor-neutral kernel gets parameterized for TrustPager:
 
   - TP_CFG: the single DriverConfig (base URL, key resolver, secret shape,
     per-code messages, approval URL). Constructing it registers the tp_ secret
-    pattern via DriverConfig.__post_init__ — so importing this package is what
+    pattern via DriverConfig.__post_init__, so importing this package is what
     arms redaction for TrustPager keys.
   - ApprovalPending: the TrustPager subclass of the kernel's base, adding
     poll()/executed (which read the live API) and defaulting approval_url.
-  - api_get / api_post / api_patch / idempotent_post: bound over
+  - api_get / api_post / api_patch / api_put / api_delete / idempotent_post: bound over
     kernel.runtime.transport.request(TP_CFG, ...), with writes wrapped in
     kernel.runtime.journal.journaled and 202s upgraded to the subclass.
   - bulk_apply: bound over kernel.runtime.reads. (parallel_get / paginate are
-    defined in the shim, not here — see the bulk_apply section comment.)
+    defined in the shim, not here, see the bulk_apply section comment.)
   - resolve_path / get_catalog / inspect_endpoint: re-exported from .catalog.
 
 Dependencies are one-way: this package imports from kernel.runtime.* and
-stdlib only — never from tools/.
+stdlib only, never from tools/.
 """
 
 from __future__ import annotations
@@ -59,6 +59,7 @@ from drivers.trustpager.catalog import (  # noqa: E402
     CATALOG_URL,
     api_call_by_resource,
     get_catalog,
+    fill_path,
     inspect_endpoint,
     resolve_path,
 )
@@ -67,7 +68,7 @@ DEFAULT_TIMEOUT_SECONDS = 30
 
 # The write journal's directory has exactly ONE home: kernel.runtime.journal
 # .JOURNAL_DIR (a vendor-neutral path under the user's home). This driver does
-# NOT keep its own copy — _journaled() below calls into the kernel without a
+# NOT keep its own copy: _journaled() below calls into the kernel without a
 # journal_dir override, so the kernel's single constant governs the real write
 # path. (Removed a duplicate constant here per the Task 3 code-quality finding.)
 
@@ -118,7 +119,7 @@ class ApprovalPending(_KernelApprovalPending):
       - access .body for the full 202 response payload
 
     Skills that don't care about the approval flow can pass ApprovalPending
-    results back to the operator as-is — the str() form is human-readable.
+    results back to the operator as-is, the str() form is human-readable.
 
     The vendor-neutral base (kernel.runtime.transport.ApprovalPending) carries
     approval_id/body/approval_url + the human-readable __str__. This subclass
@@ -157,10 +158,35 @@ def _to_tp_approval(result: Any) -> Any:
     return result
 
 
+# POSTs that only read: allowed in a read-only run. Each one was checked in the
+# API docs (marked "Write operation: no"): reports/query, reports/count and
+# reports/find are free report reads, email-campaigns/preview-audience counts
+# who an audience filter would reach without saving or sending anything. Any
+# path ending in /search is a search. Everything else that is not a GET is a write.
+READ_ONLY_POST_PATHS = frozenset({
+    "reports/query",
+    "reports/count",
+    "reports/find",
+    "email-campaigns/preview-audience",
+})
+
+
+def is_read_by_post(method: str, path: str) -> bool:
+    """True for a POST that only reads (a search, a report, an audience preview).
+
+    A path carrying its own "?" or "#" never counts, so a query string cannot be
+    used to dress a write up as a read.
+    """
+    if method.upper() != "POST" or "?" in path or "#" in path:
+        return False
+    clean = path.strip("/")
+    return clean in READ_ONLY_POST_PATHS or clean.endswith("/search")
+
+
 def _request(method: str, path: str, params: dict[str, Any] | None = None,
              body: dict[str, Any] | None = None, timeout: int = DEFAULT_TIMEOUT_SECONDS,
              extra_headers: dict[str, str] | None = None) -> dict[str, Any] | ApprovalPending:
-    """Low-level HTTP request — thin alias over the kernel transport bound to TP_CFG.
+    """Low-level HTTP request, thin alias over the kernel transport bound to TP_CFG.
 
     Returns:
         - dict on 2xx (parsed JSON response)
@@ -171,13 +197,7 @@ def _request(method: str, path: str, params: dict[str, Any] | None = None,
     key ordering all live in the kernel transport now. We upgrade the kernel's
     plain ApprovalPending into the TrustPager subclass so poll()/executed work.
     """
-    # A few POSTs only read (a search, a report query): they are allowed in a
-    # read-only run. Everything else that is not a GET is refused.
-    # A path carrying its own "?" or "#" is never treated as one of them, so a
-    # query string cannot be used to dress a write up as a search.
-    reads_by_post = (method.upper() == "POST" and "?" not in path and "#" not in path
-                     and path.strip("/").endswith(("/search", "reports/query")))
-    if method.upper() not in _transport.SAFE_TO_REPEAT_METHODS and not reads_by_post and workspace_is_read_only():
+    if method.upper() not in _transport.SAFE_TO_REPEAT_METHODS and not is_read_by_post(method, path)             and workspace_is_read_only():
         raise BOSError(
             f"Refused {method} {path}: this run is read only"
             + (f" (the workspace '{current_workspace()}' is saved as someone else's)" if current_workspace() else "")
@@ -192,7 +212,7 @@ def _journaled(method: str, path: str, body: dict[str, Any] | None,
                fn: Callable[[], Any]) -> dict[str, Any] | ApprovalPending:
     """Run a write callable, journal the outcome (ok / approval_pending / error).
 
-    No journal_dir override — the kernel journals to its single
+    No journal_dir override, the kernel journals to its single
     kernel.runtime.journal.JOURNAL_DIR home.
     """
     return _journal.journaled(method, path, body, fn,
@@ -211,7 +231,7 @@ def api_get(path: str, **params: Any) -> dict[str, Any]:
 def api_post(path: str, body: dict[str, Any] | None = None, **params: Any) -> dict[str, Any] | ApprovalPending:
     """POST to a path. Body is the JSON payload; kwargs are query params.
 
-    Returns ApprovalPending on 202 (action queued for human approval) — check
+    Returns ApprovalPending on 202 (action queued for human approval), check
     `isinstance(result, ApprovalPending)` if your skill needs to handle that path.
 
     Every call is recorded to the write journal (~/.claude/bos-journal).
@@ -225,6 +245,22 @@ def api_patch(path: str, body: dict[str, Any] | None = None, **params: Any) -> d
     Every call is recorded to the write journal (~/.claude/bos-journal).
     """
     return _journaled("PATCH", path, body, lambda: _request("PATCH", path, params=params, body=body))
+
+
+def api_put(path: str, body: dict[str, Any] | None = None, **params: Any) -> dict[str, Any] | ApprovalPending:
+    """PUT a path. For saving a whole thing in place (e.g. a proposal). Returns ApprovalPending on 202.
+
+    Refused in a read-only run. Every call is recorded to the write journal (~/.claude/bos-journal).
+    """
+    return _journaled("PUT", path, body, lambda: _request("PUT", path, params=params, body=body))
+
+
+def api_delete(path: str, body: dict[str, Any] | None = None, **params: Any) -> dict[str, Any] | ApprovalPending:
+    """DELETE a path. Returns ApprovalPending on 202 (the delete is queued, NOT done).
+
+    Refused in a read-only run. Every call is recorded to the write journal (~/.claude/bos-journal).
+    """
+    return _journaled("DELETE", path, body, lambda: _request("DELETE", path, params=params, body=body))
 
 
 def idempotent_post(path: str, body: dict[str, Any] | None = None,
@@ -250,7 +286,7 @@ def idempotent_post(path: str, body: dict[str, Any] | None = None,
 
 
 # =============================================================================
-# Scaled writes — bound wrapper over kernel.runtime.reads.
+# Scaled writes: bound wrapper over kernel.runtime.reads.
 #
 # The mechanism (bulk fan-out) is vendor-neutral in the kernel and takes the
 # bound write callable as its first argument; bulk_apply has no api_get global
@@ -258,7 +294,7 @@ def idempotent_post(path: str, body: dict[str, Any] | None = None,
 #
 # Do NOT define the read wrappers parallel_get / paginate in this package.
 # They must live in the shim (tools/trustpager_api.py) so they resolve api_get
-# through the shim's globals at call time — that is the seam
+# through the shim's globals at call time: that is the seam
 # tools/test-skill.py rebinds with a fixture mock.
 # =============================================================================
 
@@ -280,9 +316,14 @@ __all__ = [
     "api_get",
     "api_post",
     "api_patch",
+    "api_put",
+    "api_delete",
     "idempotent_post",
+    "is_read_by_post",
+    "READ_ONLY_POST_PATHS",
     "bulk_apply",
     "resolve_path",
+    "fill_path",
     "get_catalog",
     "inspect_endpoint",
     "api_call_by_resource",

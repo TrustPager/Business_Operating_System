@@ -219,5 +219,37 @@ class TestDeterminism(unittest.TestCase):
             )
 
 
+class TestExtrasPack(unittest.TestCase):
+    """Skills in extras/skills/ are listed and marked; default entries are not."""
+
+    def test_extras_entries_carry_the_pack_marker(self):
+        with TemporaryDirectory() as tmp:
+            skills_dir = Path(tmp) / "skills"
+            extras_dir = Path(tmp) / "extras" / "skills"
+            _write_skill(skills_dir, "sweep-my-day", MCP_SKILL)
+            _write_skill(extras_dir, "write-prompt", FLOOR_SKILL)
+            reg = gen.generate_registry(skills_dir, extras_dir)
+
+            self.assertEqual(list(reg), ["sweep-my-day", "write-prompt"])
+            self.assertEqual(reg["write-prompt"]["pack"], "extras")
+            self.assertNotIn("pack", reg["sweep-my-day"])
+
+    def test_default_copy_wins_over_a_duplicate_extra(self):
+        with TemporaryDirectory() as tmp:
+            skills_dir = Path(tmp) / "skills"
+            extras_dir = Path(tmp) / "extras" / "skills"
+            _write_skill(skills_dir, "write-prompt", FLOOR_SKILL)
+            _write_skill(extras_dir, "write-prompt", FLOOR_SKILL)
+            reg = gen.generate_registry(skills_dir, extras_dir)
+            self.assertNotIn("pack", reg["write-prompt"])
+
+    def test_no_extras_dir_reads_like_before(self):
+        with TemporaryDirectory() as tmp:
+            skills_dir = Path(tmp) / "skills"
+            _write_skill(skills_dir, "write-prompt", FLOOR_SKILL)
+            self.assertEqual(gen.generate_registry(skills_dir),
+                             gen.generate_registry(skills_dir, Path(tmp) / "nope"))
+
+
 if __name__ == "__main__":
     unittest.main()

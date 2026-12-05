@@ -1,0 +1,405 @@
+{
+ "_doc": "Fixture for pipeline-status. As of 2026-12-06, one made-up Sales pipeline: o1 and o4 stuck, o1 o4 o5 no next action, o3 next action overdue, one won, one lost, three moves (forward, into won, back).",
+ "args": [
+  "--as-of",
+  "2026-12-06",
+  "--use-stage-targets"
+ ],
+ "catalog": {
+  "resources": [
+   {
+    "id": "pipelines",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/pipelines"
+     },
+     {
+      "method": "GET",
+      "path": "/pipelines/:pipeline_id"
+     },
+     {
+      "method": "GET",
+      "path": "/pipelines/:pipeline_id/stages"
+     }
+    ]
+   },
+   {
+    "id": "opportunities",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/opportunities"
+     },
+     {
+      "method": "GET",
+      "path": "/opportunities/:opportunity_id"
+     }
+    ]
+   },
+   {
+    "id": "stage-changes",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/stage-changes"
+     }
+    ]
+   }
+  ]
+ },
+ "responses": {
+  "pipelines": {
+   "data": [
+    {
+     "id": "pl-1",
+     "name": "Sales",
+     "is_active": true
+    }
+   ],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 1
+   }
+  },
+  "pipelines/pl-1/stages": {
+   "data": [
+    {
+     "id": "s-new",
+     "name": "New enquiry",
+     "position": 0,
+     "is_won_stage": false,
+     "is_lost_stage": false,
+     "expected_days": null,
+     "expected_days_business": true,
+     "deal_count": 2
+    },
+    {
+     "id": "s-quote",
+     "name": "Quote sent",
+     "position": 1,
+     "is_won_stage": false,
+     "is_lost_stage": false,
+     "expected_days": 5,
+     "expected_days_business": true,
+     "deal_count": 3
+    },
+    {
+     "id": "s-won",
+     "name": "Paid",
+     "position": 3,
+     "is_won_stage": true,
+     "is_lost_stage": false,
+     "expected_days": null,
+     "expected_days_business": true,
+     "deal_count": 1
+    },
+    {
+     "id": "s-lost",
+     "name": "Lost",
+     "position": 4,
+     "is_won_stage": false,
+     "is_lost_stage": true,
+     "expected_days": null,
+     "expected_days_business": true,
+     "deal_count": 1
+    }
+   ]
+  },
+  "opportunities": {
+   "data": [
+    {
+     "id": "o1",
+     "name": "Kitchen job (example)",
+     "status": "open",
+     "value": 12000,
+     "currency": "AUD",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "next_action_name": null,
+     "next_action_date": null,
+     "next_action_at": null,
+     "won_at": null,
+     "lost_at": null,
+     "lost_reasons": null,
+     "won_reasons": null,
+     "placements": [
+      {
+       "deal_id": "x",
+       "pipeline_id": "pl-1",
+       "stage_id": "s-quote",
+       "stage_entered_at": "2026-10-20T00:00:00+00:00",
+       "crm_pipelines": {
+        "id": "pl-1",
+        "name": "Sales"
+       },
+       "crm_pipeline_stages": {
+        "id": "s-quote",
+        "name": "Quote sent",
+        "position": 1,
+        "is_won_stage": false,
+        "is_lost_stage": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "o2",
+     "name": "Bathroom reno (example)",
+     "status": "open",
+     "value": 4950,
+     "currency": "AUD",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "next_action_name": "Send contract",
+     "next_action_date": "2026-12-10",
+     "next_action_at": null,
+     "won_at": null,
+     "lost_at": null,
+     "lost_reasons": null,
+     "won_reasons": null,
+     "placements": [
+      {
+       "deal_id": "x",
+       "pipeline_id": "pl-1",
+       "stage_id": "s-quote",
+       "stage_entered_at": "2026-12-03T00:00:00+00:00",
+       "crm_pipelines": {
+        "id": "pl-1",
+        "name": "Sales"
+       },
+       "crm_pipeline_stages": {
+        "id": "s-quote",
+        "name": "Quote sent",
+        "position": 1,
+        "is_won_stage": false,
+        "is_lost_stage": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "o3",
+     "name": "Fence (example)",
+     "status": "open",
+     "value": 2000,
+     "currency": "AUD",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "next_action_name": "Call",
+     "next_action_date": "2026-11-30",
+     "next_action_at": null,
+     "won_at": null,
+     "lost_at": null,
+     "lost_reasons": null,
+     "won_reasons": null,
+     "placements": [
+      {
+       "deal_id": "x",
+       "pipeline_id": "pl-1",
+       "stage_id": "s-new",
+       "stage_entered_at": "2026-11-25T00:00:00+00:00",
+       "crm_pipelines": {
+        "id": "pl-1",
+        "name": "Sales"
+       },
+       "crm_pipeline_stages": {
+        "id": "s-new",
+        "name": "New enquiry",
+        "position": 0,
+        "is_won_stage": false,
+        "is_lost_stage": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "o4",
+     "name": "Deck (example)",
+     "status": "open",
+     "value": 3000,
+     "currency": "AUD",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "next_action_name": null,
+     "next_action_date": null,
+     "next_action_at": null,
+     "won_at": null,
+     "lost_at": null,
+     "lost_reasons": null,
+     "won_reasons": null,
+     "placements": [
+      {
+       "deal_id": "x",
+       "pipeline_id": "pl-1",
+       "stage_id": "s-new",
+       "stage_entered_at": "2026-11-01T00:00:00+00:00",
+       "crm_pipelines": {
+        "id": "pl-1",
+        "name": "Sales"
+       },
+       "crm_pipeline_stages": {
+        "id": "s-new",
+        "name": "New enquiry",
+        "position": 0,
+        "is_won_stage": false,
+        "is_lost_stage": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "o5",
+     "name": "Pergola (example)",
+     "status": "open",
+     "value": 0,
+     "currency": "AUD",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "next_action_name": null,
+     "next_action_date": null,
+     "next_action_at": null,
+     "won_at": null,
+     "lost_at": null,
+     "lost_reasons": null,
+     "won_reasons": null,
+     "placements": [
+      {
+       "deal_id": "x",
+       "pipeline_id": "pl-1",
+       "stage_id": "s-quote",
+       "stage_entered_at": "2026-12-01T00:00:00+00:00",
+       "crm_pipelines": {
+        "id": "pl-1",
+        "name": "Sales"
+       },
+       "crm_pipeline_stages": {
+        "id": "s-quote",
+        "name": "Quote sent",
+        "position": 1,
+        "is_won_stage": false,
+        "is_lost_stage": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "o6",
+     "name": "Gutters (example)",
+     "status": "won",
+     "value": 8000,
+     "currency": "AUD",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "next_action_name": null,
+     "next_action_date": null,
+     "next_action_at": null,
+     "won_at": "2026-12-02T00:00:00+00:00",
+     "lost_at": null,
+     "lost_reasons": null,
+     "won_reasons": null,
+     "placements": [
+      {
+       "deal_id": "x",
+       "pipeline_id": "pl-1",
+       "stage_id": "s-won",
+       "stage_entered_at": "2026-12-02T00:00:00+00:00",
+       "crm_pipelines": {
+        "id": "pl-1",
+        "name": "Sales"
+       },
+       "crm_pipeline_stages": {
+        "id": "s-won",
+        "name": "Paid",
+        "position": 3,
+        "is_won_stage": true,
+        "is_lost_stage": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "o7",
+     "name": "Shed (example)",
+     "status": "lost",
+     "value": 1500,
+     "currency": "AUD",
+     "updated_at": "2026-12-01T00:00:00+00:00",
+     "next_action_name": null,
+     "next_action_date": null,
+     "next_action_at": null,
+     "won_at": null,
+     "lost_at": "2026-11-20T00:00:00+00:00",
+     "lost_reasons": [
+      "No Response"
+     ],
+     "won_reasons": null,
+     "placements": [
+      {
+       "deal_id": "x",
+       "pipeline_id": "pl-1",
+       "stage_id": "s-lost",
+       "stage_entered_at": "2026-11-20T00:00:00+00:00",
+       "crm_pipelines": {
+        "id": "pl-1",
+        "name": "Sales"
+       },
+       "crm_pipeline_stages": {
+        "id": "s-lost",
+        "name": "Lost",
+        "position": 4,
+        "is_won_stage": false,
+        "is_lost_stage": true
+       }
+      }
+     ]
+    }
+   ],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 7
+   }
+  },
+  "stage-changes": {
+   "data": [
+    {
+     "id": "m1",
+     "opportunity_id": "o2",
+     "pipeline_id": "pl-1",
+     "from_stage_id": "s-new",
+     "to_stage_id": "s-quote",
+     "from_stage_name": "New enquiry",
+     "to_stage_name": "Quote sent",
+     "moved_by": "u-1",
+     "moved_at": "2026-12-03T01:00:00+00:00"
+    },
+    {
+     "id": "m2",
+     "opportunity_id": "o6",
+     "pipeline_id": "pl-1",
+     "from_stage_id": "s-quote",
+     "to_stage_id": "s-won",
+     "from_stage_name": "Quote sent",
+     "to_stage_name": "Paid",
+     "moved_by": null,
+     "moved_at": "2026-12-02T01:00:00+00:00"
+    },
+    {
+     "id": "m3",
+     "opportunity_id": "o3",
+     "pipeline_id": "pl-1",
+     "from_stage_id": "s-quote",
+     "to_stage_id": "s-new",
+     "from_stage_name": "Quote sent",
+     "to_stage_name": "New enquiry",
+     "moved_by": "u-1",
+     "moved_at": "2026-12-01T01:00:00+00:00"
+    }
+   ],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 3
+   }
+  }
+ }
+}

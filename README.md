@@ -2,7 +2,7 @@
 
 **Run your business from Claude.**
 
-A library of skills, slash commands, and templates that turn Claude Code into a hands-on operator for your business: writing your proposals and policies, pricing your work, researching a competitor, turning a photo into a quote, prepping you for the next call. It works on day one with no accounts and no setup, and grows deeper when you connect the tools you already use.
+A library of skills, Python scripts, slash commands, and templates that turn Claude Code into a hands-on operator for your business on TrustPager: writing your proposals, pricing your work, researching a competitor, turning a photo into a quote, prepping you for the next call. It works on day one with no accounts and no setup, and grows deeper when you connect the tools you already use.
 
 ---
 
@@ -42,6 +42,8 @@ You don't need to learn an API. You don't need to memorise tool names. You ask C
 
 The complete, up-to-date capability list lives in [docs/CAPABILITIES.md](./docs/CAPABILITIES.md). That doc is generated directly from the plugin and is the single source of truth; this section gives you the shape.
 
+The default install is deliberately lean: the skills that run a business on TrustPager, plus the money and paperwork jobs a trade or service business does every week. Video, social media content, ads and general business coaching moved into an [optional extras pack](#the-optional-extras-pack) that stays on your computer and installs only when you ask.
+
 ### Keyless day-one wins
 
 Everything below works the moment you install BOS. No account, no key, no setup beyond the install itself.
@@ -51,7 +53,7 @@ Everything below works the moment you install BOS. No account, no key, no setup 
 - Turn a site photo into a drafted quote or proposal
 - Write the proposal that closes the deal, in your voice
 - Research a competitor's positioning and pricing
-- Walk into any call with a one-page brief on the person or company
+- See how findable you are online and what to fix first
 
 **Know your numbers**
 - Profit per job (every cost counted, margin shown as a dollar figure)
@@ -59,32 +61,31 @@ Everything below works the moment you install BOS. No account, no key, no setup 
 - BAS estimate for Australian businesses (G1, 1A, 1B shown and cited)
 - Renewal tracker (licences, insurances, certifications, days-until-renewal auto-calculated)
 
-**Content and brand**
+**Your brand and voice**
 - Brand strategy from how you already talk about your work
-- Customer voice from your real call transcripts
-- Social content plan and publish-ready post copy
-- Product descriptions for your store or catalogue
+- Your company voice and personal voice, so every draft sounds like you
 
 **Paperwork and documents**
 - Extract data from any file: PDF, Word, Excel, scanned image, HTML
-- Compare two documents and see exactly what changed
 - Turn a paper form or contract into a reusable digital template
 - Spreadsheets you can open and use today (job tracker, cashflow, lead log)
+- A firm, professional letter (variation, dispute, payment terms) in your voice
+- A clean write-up of a recorded call or meeting
 
-**Decisions and planning**
-- Pressure-test a decision before you commit (grill-me-on-this)
-- Write a job ad with screening questions that filter applicants
-- Turn how you handle something into clean policy or FAQ text
+**Your team and your setup**
 - Onboard a new team member with your standards baked in
+- Answer any "how do I do this in TrustPager" question from the real documentation on your computer
 
-### Keyless but heavier setup (optional studios)
+### The optional extras pack
 
-These work keyless but need their studio started first (one `npm install` per studio, documented in their README):
+Not installed by default, so the everyday set stays light. Everything in it still works, keyless where it always was:
 
-- Design and render branded social posts (Instagram, LinkedIn, X) at `localhost:3216`
-- Design and render YouTube thumbnails at `localhost:3210`
+- **Video and YouTube:** script, scene plan, voiceover, render and package a video; channel research and plans; thumbnails (the render studios live in `extras/studio/`)
+- **Social media content:** social strategy, content calendar, post copy, branded post graphics, product descriptions
+- **Ads:** an ad plan, and Meta Ads campaigns once connected
+- **General coaching and writing:** pressure-test a decision, the operator's read of your next move, a roadmap, referrals, proof stories, call coaching, a pre-meeting research brief, job ads, policies, prompts, document comparison
 
-You never run the setup yourself: ask for a social post or a thumbnail (`/make-social-post`, `/make-thumbnail`) and your assistant checks the studio, installs what's needed, and starts it for you.
+Ask your assistant for any of them and it uses the extra straight from your computer, then offers to add it for good. To install the whole pack at once: `python tools/setup.py --with-extras` (or `bos init --with-extras`). Updating never removes a skill you already have, so anything you used before it moved into the pack keeps working and keeps updating. The full list is at the end of [docs/CAPABILITIES.md](./docs/CAPABILITIES.md).
 
 ### Switches on when you connect TrustPager
 
@@ -171,7 +172,7 @@ Every skill in here:
 - Asks before doing anything destructive
 - Logs what it did, so you can see the trail: every write a skill's own script makes lands in `~/.claude/bos-journal/` (read it any time with `python tools/journal.py`), and writes made through the TrustPager connection are logged server-side in your workspace's own action history
 
-The live list of every active capability lives in [`kernel/registry.json`](./kernel/registry.json), generated from the skills by `tools/registry-generator.py`. From that same registry, `tools/export-capabilities.py` generates [`docs/CAPABILITIES.md`](./docs/CAPABILITIES.md): the plain-language, GTM-facing capability list, grouped by the job each capability gets done and split into what works keyless versus what switches on when you connect a tool. That doc is the single source of truth for what BOS can do. External docs and go-to-market material should reference it rather than restating the feature list, so the story never drifts from the plugin. Both are CI-checked for freshness, so neither can go stale.
+The live list of every active capability lives in [`kernel/registry.json`](./kernel/registry.json), generated from the skills by `tools/registry-generator.py`. It lists the default set (`skills/`) and the optional extras pack (`extras/skills/`, each entry marked `"pack": "extras"`), so it stays the one record of everything that exists. From that same registry, `tools/export-capabilities.py` generates [`docs/CAPABILITIES.md`](./docs/CAPABILITIES.md): the plain-language, GTM-facing capability list, grouped by the job each capability gets done and split into what works keyless versus what switches on when you connect a tool. That doc is the single source of truth for what BOS can do. External docs and go-to-market material should reference it rather than restating the feature list, so the story never drifts from the plugin. Both are CI-checked for freshness, so neither can go stale.
 
 ## Subagents
 
@@ -184,7 +185,7 @@ Some work is heavy enough that it should run in its own context rather than floo
 
 ## Want to add a skill?
 
-Pull requests welcome. The [skills/](./skills/) directory has the format. Start with [skills/sweep-my-day/SKILL.md](./skills/sweep-my-day/SKILL.md) as the gold-standard example.
+Pull requests welcome. The [skills/](./skills/) directory has the format. A skill belongs in the default set when it reads or writes a TrustPager workspace, keeps the kit usable, or handles the weekly money and paperwork; anything else goes in [extras/skills/](./extras/skills/). Start with [skills/sweep-my-day/SKILL.md](./skills/sweep-my-day/SKILL.md) as the gold-standard example.
 
 ---
 

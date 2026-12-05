@@ -41,6 +41,11 @@ exactly:
 - **Keyless** = ``requires_credential: none`` AND ``requires_driver`` in
   {none, markitdown, render, doclib, firecrawl}; everything else is connect-tier.
 
+The optional **extras pack** (registry entries with ``"pack": "extras"``, whose
+skills live in ``extras/skills/``) is not part of the default install, so those
+capabilities are kept out of the six job groups and listed once, at the end,
+under their own "Optional extras pack" heading.
+
 CLI:
     python tools/export-capabilities.py            # write docs/CAPABILITIES.md
     python tools/export-capabilities.py --out PATH # write somewhere else
@@ -465,12 +470,22 @@ def _group_for(app_id: str, entry: dict[str, Any]) -> str:
     return _SLOT_DEFAULT_GROUP.get(slot, "plan_and_decide")
 
 
-def build_capabilities(registry: dict[str, Any], skills_dir: Path) -> str:
+def build_capabilities(
+    registry: dict[str, Any],
+    skills_dir: Path,
+    extras_skills_dir: Path | None = None,
+) -> str:
     """Build the full CAPABILITIES.md text from the registry + skill manifests.
 
     Deterministic: depends only on the registry contents and the SKILL.md
     frontmatter. No timestamp, commit, or machine state is read or embedded.
+    Entries marked ``"pack": "extras"`` read their SKILL.md from
+    ``extras_skills_dir`` (default: ``<repo>/extras/skills`` beside
+    ``skills_dir``) and are listed in their own closing section.
     """
+    if extras_skills_dir is None:
+        extras_skills_dir = Path(skills_dir).parent / "extras" / "skills"
+    extras_rows: list[tuple[str, str]] = []
     # Collect active capabilities, resolve name + one-liner from SKILL.md.
     # rows: group_key -> list of (plain_name, one_liner, is_keyless,
     # is_heavy_render), each list sorted by plain_name for a stable, scannable
@@ -486,6 +501,11 @@ def build_capabilities(registry: dict[str, Any], skills_dir: Path) -> str:
         if entry.get("status") != "active":
             continue
 
+        if entry.get("pack") == "extras":
+            meta = _read_meta(Path(extras_skills_dir) / app_id / "SKILL.md", app_id)
+            extras_rows.append((_plain_name(app_id, meta), _one_liner(app_id, meta)))
+            continue
+
         meta = _read_meta(skills_dir / app_id / "SKILL.md", app_id)
         plain = _plain_name(app_id, meta)
         liner = _one_liner(app_id, meta)
@@ -496,8 +516,9 @@ def build_capabilities(registry: dict[str, Any], skills_dir: Path) -> str:
 
     for key in rows:
         rows[key].sort(key=lambda r: r[0].lower())
+    extras_rows.sort(key=lambda r: r[0].lower())
 
-    return _render(rows)  # type: ignore[arg-type]
+    return _render(rows) + _render_extras(extras_rows)  # type: ignore[arg-type]
 
 
 def _read_meta(skill_md: Path, app_id: str) -> dict[str, Any]:
@@ -595,6 +616,26 @@ def _render(rows: dict[str, list[tuple[str, str, bool, bool]]]) -> str:
     return "".join(parts)
 
 
+_EXTRAS_TITLE = "## ➕ Optional extras pack"
+
+_EXTRAS_INTRO = (
+    "Not installed by default, so the everyday set stays light. These cover "
+    "video, social media content, ads, and general business coaching. Ask your "
+    "assistant to add any one of them, or add them all at install time with "
+    "`--with-extras`.\n"
+)
+
+
+def _render_extras(extras_rows: list[tuple[str, str]]) -> str:
+    """The closing "Optional extras pack" section, or "" when there are none."""
+    if not extras_rows:
+        return ""
+    parts = ["\n", f"{_EXTRAS_TITLE}\n", "\n", _EXTRAS_INTRO, "\n"]
+    for plain, liner in extras_rows:
+        parts.append(_bullet(plain, liner))
+    return "".join(parts)
+
+
 def _bullet(plain: str, liner: str) -> str:
     """One capability line: ``- **Plain Name**: one-line what-it-does``.
 
@@ -648,6 +689,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Directory containing skill folders (default: <repo>/skills).",
     )
     parser.add_argument(
+        "--extras-dir",
+        default=None,
+        help="Directory containing the optional extras skill folders "
+        "(default: <repo>/extras/skills, beside --skills-dir).",
+    )
+    parser.add_argument(
         "--out",
         default=None,
         help="Output path (default: <repo>/docs/CAPABILITIES.md).",
@@ -673,7 +720,8 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    text = build_capabilities(registry, skills_dir)
+    extras_dir = Path(args.extras_dir) if args.extras_dir else None
+    text = build_capabilities(registry, skills_dir, extras_dir)
 
     if args.check:
         # Read-only verification. NEVER write the file in --check mode.

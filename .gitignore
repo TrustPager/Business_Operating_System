@@ -58,9 +58,11 @@ tests/test_vercel_driver.py
 
 # Studio render outputs (PNGs from `npm run shoot`; each owner renders their
 # own, never committed). The studios' own file-maps document this.
+extras/studio/*/output/
 studio/*/output/
 
 # Vite dev-server dependency cache (regenerated on demand; never committed).
+extras/studio/*/.vite/
 studio/*/.vite/
 
 # Local install state

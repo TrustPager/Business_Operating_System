@@ -10,9 +10,15 @@
  * copy the skills + commands into ~/.claude/, and register the keyless research
  * connector. Setup is idempotent, so re-running init on an existing clone updates.
  *
+ * The default install is the set of skills that run a business on TrustPager.
+ * The optional extras pack (video, social content, ads, coaching) installs only
+ * with --with-extras, or one at a time with --extra <name>; setup remembers the
+ * choice, and an update never removes a skill the person already has.
+ *
  * Commands:
  *   bos init      [--dir <path>] [--ref <branch>] [--force] [--skip-deps]
- *   bos update    [--dir <path>] [--ref <branch>]
+ *                 [--with-extras] [--extra <name>]
+ *   bos update    [--dir <path>] [--ref <branch>] [--with-extras] [--extra <name>]
  *   bos where     print the resolved install location
  *   bos help
  */
@@ -212,6 +218,12 @@ function parseArgs(argv) {
     else if (a === "--ref" || a === "--branch") opts.ref = argv[++i];
     else if (a === "--force") opts.forward.push("--force");
     else if (a === "--skip-deps") opts.forward.push("--skip-deps");
+    else if (a === "--with-extras") opts.forward.push("--with-extras");
+    else if (a === "--extra") {
+      const name = argv[++i];
+      if (!name || name.startsWith("-")) die("--extra needs the name of an extra skill.");
+      opts.forward.push("--extra", name);
+    }
     else if (a === "-h" || a === "--help") opts.help = true;
     else opts.forward.push(a); // anything else passes through to setup.py
   }
@@ -269,6 +281,7 @@ async function cmdUpdate(argv) {
     await acquireViaTarball(path.join(tmpDir, DIR_NAME), opts.ref);
     // Overlay repo-owned files; setup.py handles the ~/.claude refresh + brand safety.
     copyTree(path.join(tmpDir, DIR_NAME), dir);
+    removeMovedCopies(path.join(tmpDir, DIR_NAME), dir);
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
   const ok = runSetup(dir, python, opts.forward);
@@ -286,6 +299,33 @@ function copyTree(src, dest) {
       copyTree(from, to);
     } else {
       fs.copyFileSync(from, to);
+    }
+  }
+}
+
+/**
+ * A snapshot overlay only adds files, so a skill or tool that moved into the
+ * extras pack would linger at its old place (skills/<name>, tools/<file>) and be
+ * installed as a stale default copy. Remove those old repo copies when the new
+ * snapshot holds the item under extras/. Only repo-owned code is touched: the
+ * installed copies in ~/.claude/skills are left to setup.py, which keeps
+ * refreshing any extra the person already had from extras/skills.
+ */
+function removeMovedCopies(snapshot, dir) {
+  const moved = [
+    ["extras/skills", "skills", true],
+    ["extras/tools", "tools", false],
+  ];
+  for (const [fromRel, oldRel, dirs] of moved) {
+    const extrasDir = path.join(snapshot, ...fromRel.split("/"));
+    if (!fs.existsSync(extrasDir)) continue;
+    for (const entry of fs.readdirSync(extrasDir, { withFileTypes: true })) {
+      if (entry.isDirectory() !== dirs) continue;
+      const stillDefault = path.join(snapshot, oldRel, entry.name);
+      const stale = path.join(dir, oldRel, entry.name);
+      if (!fs.existsSync(stillDefault) && fs.existsSync(stale)) {
+        fs.rmSync(stale, { recursive: true, force: true });
+      }
     }
   }
 }
@@ -314,6 +354,9 @@ Options for init / update:
   --ref <branch>  Git branch / snapshot to install (default: ${DEFAULT_REF})
   --force         Overwrite an existing TrustPager key during setup
   --skip-deps     Skip the document-library install
+  --with-extras   Also install the optional extras pack (video, social
+                  content, ads, coaching). Remembered for later updates.
+  --extra <name>  Add one skill from the extras pack (repeatable).
 
 Repo: ${REPO_URL}
 `);

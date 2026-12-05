@@ -277,7 +277,10 @@ class TestParseFrontmatterHardened(unittest.TestCase):
 
 class TestExemplarsValidate(unittest.TestCase):
     def _check(self, skill_name: str) -> None:
+        # The exemplar may sit in the default set or the optional extras pack.
         path = REPO / "skills" / skill_name / "SKILL.md"
+        if not path.is_file():
+            path = REPO / "extras" / "skills" / skill_name / "SKILL.md"
         meta = parse_frontmatter(path.read_text(encoding="utf-8"))
         errors = validate_manifest(meta)
         self.assertEqual(errors, [], f"{skill_name} manifest invalid: {errors}")

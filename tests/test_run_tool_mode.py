@@ -207,12 +207,40 @@ class TestToolAllowlist(unittest.TestCase):
         allowed = _allowed_tools()
         pat = re.compile(r"bos-run\.py tool ([A-Za-z0-9_-]+)")
         invoked: set[str] = set()
-        for base in ("skills", "commands"):
+        for base in ("skills", "commands", "extras/skills"):
             for md in (REPO / base).rglob("*.md"):
                 invoked.update(pat.findall(md.read_text(encoding="utf-8")))
         missing = sorted(invoked - allowed)
         self.assertEqual(missing, [],
                          f"these invoked tools are not allowlisted in run.py: {missing}")
+
+
+class TestExtrasPackDispatch(unittest.TestCase):
+    """Skills and tools in the optional extras pack run through the same launcher."""
+
+    def test_extras_flag_lists_the_pack(self):
+        proc = _run(["--extras"])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        names = proc.stdout.split()
+        on_disk = sorted(p.parent.name for p in (REPO / "extras" / "skills").glob("*/SKILL.md"))
+        self.assertEqual(names, on_disk)
+
+    def test_extras_tool_resolves(self):
+        """channel_breakdown lives in extras/tools/ and still runs via `tool`."""
+        proc = _run(["tool", "channel_breakdown", "--help"])
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("usage", proc.stdout.lower())
+
+    def test_every_allowlisted_tool_exists_somewhere(self):
+        """Each allowlisted tool is a real file in tools/ or extras/tools/."""
+        missing = [t for t in sorted(_allowed_tools())
+                   if not (REPO / "tools" / f"{t}.py").is_file()
+                   and not (REPO / "extras" / "tools" / f"{t}.py").is_file()]
+        self.assertEqual(missing, [], f"allowlisted tools with no file: {missing}")
+
+    def test_skill_name_with_a_path_is_refused(self):
+        proc = _run(["../tools"])
+        self.assertEqual(proc.returncode, 2)
 
 
 if __name__ == "__main__":

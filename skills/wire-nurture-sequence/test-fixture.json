@@ -1,0 +1,61 @@
+{
+  "_doc": "Offline fixture for `python tools/test-skill.py wire-nurture-sequence`. Made-up data only. Runs the read-only 'export' step (printed as JSON, no files): a live sequence with two email steps and one call step that is not an email, so the export marks it keep.",
+
+  "args": ["export", "a1a1a1a1-1111-4111-8111-111111111111"],
+
+  "catalog": {
+    "resources": [
+      {"id": "auto-sequences", "endpoints": [
+        {"method": "GET", "path": "/auto-sequences"},
+        {"method": "POST", "path": "/auto-sequences"},
+        {"method": "GET", "path": "/auto-sequences/:queue_id"},
+        {"method": "GET", "path": "/auto-sequences/:queue_id/steps"},
+        {"method": "POST", "path": "/auto-sequences/:queue_id/steps"},
+        {"method": "POST", "path": "/auto-sequences/:queue_id/bulk-enroll"},
+        {"method": "PATCH", "path": "/auto-sequences/:queue_id"},
+        {"method": "PATCH", "path": "/auto-sequences/:queue_id/steps/:step_id"},
+        {"method": "DELETE", "path": "/auto-sequences/:queue_id/steps/:step_id"}
+      ]},
+      {"id": "automations", "endpoints": [
+        {"method": "GET", "path": "/automations"},
+        {"method": "POST", "path": "/automations"},
+        {"method": "GET", "path": "/automations/:automation_id"},
+        {"method": "GET", "path": "/automations/:automation_id/actions"},
+        {"method": "PATCH", "path": "/automations/:automation_id/actions/:action_id"}
+      ]},
+      {"id": "email", "endpoints": [
+        {"method": "POST", "path": "/email/send"},
+        {"method": "POST", "path": "/email/send-with-file"}
+      ]}
+    ]
+  },
+
+  "responses": {
+    "auto-sequences/a1a1a1a1-1111-4111-8111-111111111111": {"data": {
+      "id": "a1a1a1a1-1111-4111-8111-111111111111", "name": "New enquiry follow-up", "is_active": false,
+      "automation_event_queue_steps": [
+        {"id": "b2b2b2b2-0002-4222-8222-222222222222", "step_order": 2, "delay_days": 2, "delay_hours": 0, "delay_minutes": 0,
+         "description": "Day 2 still keen", "automation_id": "c3c3c3c3-0002-4333-8333-333333333333", "is_active": true},
+        {"id": "b2b2b2b2-0001-4222-8222-222222222222", "step_order": 1, "delay_days": 0, "delay_hours": 0, "delay_minutes": 0,
+         "description": "Day 0 thanks", "automation_id": "c3c3c3c3-0001-4333-8333-333333333333", "is_active": true},
+        {"id": "b2b2b2b2-0003-4222-8222-222222222222", "step_order": 3, "delay_days": 5, "delay_hours": 0, "delay_minutes": 0,
+         "description": "Day 5 call them", "automation_id": "c3c3c3c3-0003-4333-8333-333333333333", "is_active": true}
+      ]
+    }},
+    "automations/c3c3c3c3-0001-4333-8333-333333333333": {"data": {
+      "id": "c3c3c3c3-0001-4333-8333-333333333333", "name": "Day 0 thanks",
+      "automations_actions": [{"id": "d4d4d4d4-0001-4444-8444-444444444444", "action_type": "send_marketing_email",
+        "config": {"subject": "Thanks for getting in touch", "customMessage": "Hi {{contact.first_name}},\n\nThanks for your enquiry.\n\nSam", "recipient_target": "contact"}}]
+    }},
+    "automations/c3c3c3c3-0002-4333-8333-333333333333": {"data": {
+      "id": "c3c3c3c3-0002-4333-8333-333333333333", "name": "Day 2 still keen",
+      "automations_actions": [{"id": "d4d4d4d4-0002-4444-8444-444444444444", "action_type": "send_marketing_email",
+        "config": {"subject": "Still keen to talk?", "customMessage": "Hi {{contact.first_name}},\n\nBook a time here: https://example.com/book\n\nSam", "recipient_target": "contact"}}]
+    }},
+    "automations/c3c3c3c3-0003-4333-8333-333333333333": {"data": {
+      "id": "c3c3c3c3-0003-4333-8333-333333333333", "name": "Day 5 call them",
+      "automations_actions": [{"id": "d4d4d4d4-0003-4444-8444-444444444444", "action_type": "add_tasks",
+        "config": {"tasks": [{"title": "Call {{contact.first_name}}"}]}}]
+    }}
+  }
+}

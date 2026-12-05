@@ -17,11 +17,19 @@ What it does:
 - Registers the keyless hosted firecrawl web-research MCP at user scope so
   every member can research a business from just its name/site on day 0.
 - Copies skills and commands into ~/.claude/ so Claude Code discovers them
-  automatically (no plugin or marketplace needed).
+  automatically (no plugin or marketplace needed). The default set is the
+  skills that run a business on TrustPager (skills/). The optional extras pack
+  (extras/skills/: video, social content, ads, general coaching) is installed
+  only when asked, and any extra already installed keeps updating.
 
 Usage:
     python tools/setup.py
     python tools/setup.py --force        # overwrite an existing key
+    python tools/setup.py --with-extras  # also install the whole extras pack
+    python tools/setup.py --extra make-thumbnail --extra plan-my-ads
+                                         # add chosen extras only
+    python tools/setup.py --non-interactive
+                                         # ask nothing (TrustPager for Windows)
 
 Next step after this runs: python tools/check-install.py
 """
@@ -215,7 +223,7 @@ def _seed_brand(root: Path | None = None) -> None:
                 seeded += 1
     if seeded:
         print(f"Set up your blank-canvas brand ({seeded} file(s)). "
-              "Run /brand-my-workspace anytime to make it yours.")
+              "The brand-my-workspace extra makes it yours whenever you like.")
         print()
 
 
@@ -298,7 +306,33 @@ def _write_launcher_shim() -> Path:
     return shim
 
 
-def _install_skills(bos_home: str, config_path: Path) -> tuple[int, int]:
+def _copy_skill(src_skill: Path, dst_skills_root: Path,
+                owned_skills: list[str]) -> bool:
+    """Copy one skill folder into ~/.claude/skills/, honouring ownership.
+
+    Returns True when it was placed (fresh or refreshed), False when skipped
+    because a skill of the same name exists there that BOS did not create.
+    """
+    name = src_skill.name
+    dst = dst_skills_root / name
+    if dst.exists() and name not in owned_skills:
+        print(f"  [skip] ~/.claude/skills/{name} exists and was not "
+              f"created by BOS; leaving it unchanged.")
+        return False
+    # BOS owns it (or it does not exist): refresh by replacing.
+    if dst.exists():
+        print(f"  [refresh] ~/.claude/skills/{name} (BOS-owned; "
+              f"local edits to this copy are replaced)")
+        shutil.rmtree(dst)
+    shutil.copytree(src_skill, dst,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    if name not in owned_skills:
+        owned_skills.append(name)
+    return True
+
+
+def _install_skills(bos_home: str, config_path: Path, with_extras: bool = False,
+                    extras: list[str] | None = None) -> tuple[int, int]:
     """Copy BOS skills and commands into ~/.claude/ for Claude Code discovery.
 
     Mechanism: file/directory COPY (not symlink). Symlinks require elevated
@@ -320,7 +354,19 @@ def _install_skills(bos_home: str, config_path: Path) -> tuple[int, int]:
     stored in bos.json so a future uninstall/update can manage only BOS-owned
     entries.
 
-    Returns (n_skills_placed, n_commands_placed).
+    Default set and extras pack: every skill in <bos_home>/skills/ is placed.
+    A skill in <bos_home>/extras/skills/ is placed only when one of these holds:
+      - with_extras is True, or bos.json already says "with_extras": true
+        (the choice is remembered, so later updates keep the whole pack);
+      - its name is in `extras`, or in bos.json "extra_skills" (chosen extras
+        are remembered the same way);
+      - BOS already owns a copy of it (it is in installed_skills). This is
+        what protects an existing install: a skill the person already had,
+        from before it moved into the extras pack or from an earlier opt-in,
+        keeps being refreshed on every update and is never removed.
+    Nothing is ever deleted from ~/.claude/skills/.
+
+    Returns (n_skills_placed, n_commands_placed); extras count as skills.
     """
     home_claude = config_path.parent  # ~/.claude/
     home_claude.mkdir(parents=True, exist_ok=True)
@@ -336,6 +382,14 @@ def _install_skills(bos_home: str, config_path: Path) -> tuple[int, int]:
     owned_skills: list[str] = list(cfg.get("installed_skills") or [])
     owned_commands: list[str] = list(cfg.get("installed_commands") or [])
 
+    # Remember an opt-in so `setup.py --skip-deps` (the update path) keeps it.
+    if with_extras:
+        cfg["with_extras"] = True
+    all_extras = cfg.get("with_extras") is True
+    stored_extras: list[str] = list(cfg.get("extra_skills") or [])
+    chosen_extras: list[str] = stored_extras + [
+        n for n in (extras or []) if n not in stored_extras]
+
     bos = Path(bos_home)
     skills_placed = 0
     commands_placed = 0
@@ -345,27 +399,51 @@ def _install_skills(bos_home: str, config_path: Path) -> tuple[int, int]:
     dst_skills_root = home_claude / "skills"
     dst_skills_root.mkdir(exist_ok=True)
 
+    default_names: set[str] = set()
     if src_skills_root.is_dir():
         for src_skill in sorted(src_skills_root.iterdir()):
             if not src_skill.is_dir():
                 continue
             if not (src_skill / "SKILL.md").exists():
                 continue
-            name = src_skill.name
-            dst = dst_skills_root / name
-            if dst.exists() and name not in owned_skills:
-                print(f"  [skip] ~/.claude/skills/{name} exists and was not "
-                      f"created by BOS; leaving it unchanged.")
+            default_names.add(src_skill.name)
+            if _copy_skill(src_skill, dst_skills_root, owned_skills):
+                skills_placed += 1
+
+    # --- extras pack: <bos_home>/extras/skills/<name>/, only when wanted ---
+    src_extras_root = bos / "extras" / "skills"
+    extras_available: list[str] = []
+    extras_placed = 0
+    if src_extras_root.is_dir():
+        for src_skill in sorted(src_extras_root.iterdir()):
+            if not src_skill.is_dir() or not (src_skill / "SKILL.md").exists():
                 continue
-            # BOS owns it (or it does not exist): refresh by replacing.
-            if dst.exists():
-                print(f"  [refresh] ~/.claude/skills/{name} (BOS-owned; "
-                      f"local edits to this copy are replaced)")
-                shutil.rmtree(dst)
-            shutil.copytree(src_skill, dst)
-            if name not in owned_skills:
-                owned_skills.append(name)
-            skills_placed += 1
+            name = src_skill.name
+            if name in default_names:
+                continue  # the default copy already won
+            extras_available.append(name)
+            wanted = all_extras or name in chosen_extras or name in owned_skills
+            if not wanted:
+                continue
+            if _copy_skill(src_skill, dst_skills_root, owned_skills):
+                skills_placed += 1
+                extras_placed += 1
+    unknown = [n for n in (extras or []) if n not in extras_available]
+    remembered = stored_extras + [
+        n for n in (extras or []) if n in extras_available and n not in stored_extras]
+    if remembered:
+        cfg["extra_skills"] = sorted(remembered)
+    for name in unknown:
+        print(f"  [warn] '{name}' is not in the extras pack. "
+              f"Available: {', '.join(extras_available) or '(none)'}")
+    not_installed = len(extras_available) - extras_placed
+    if extras_placed:
+        print(f"  Extras pack: {extras_placed} optional skill(s) installed.")
+    if not_installed > 0:
+        print(f"  Extras pack: {not_installed} more optional skill(s) (video, "
+              "social content, ads, coaching) are ready on this computer but not "
+              "installed. Add them all with --with-extras, or one with "
+              "--extra <name>.")
 
     # --- commands: each <bos_home>/commands/<name>.md ---
     src_commands_root = bos / "commands"
@@ -396,7 +474,8 @@ def _install_skills(bos_home: str, config_path: Path) -> tuple[int, int]:
     return skills_placed, commands_placed
 
 
-def _write_key(key: str) -> int:
+def _write_key(key: str, with_extras: bool = False,
+               extras: list[str] | None = None) -> int:
     CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
     # Preserve any existing config keys; just update api_key + bos_home.
     cfg: dict[str, Any] = {}
@@ -411,14 +490,15 @@ def _write_key(key: str) -> int:
     print(f"Wrote {CONFIG_PATH}")
     shim = _write_launcher_shim()
     print(f"Wrote {shim}  (skills run via: python ~/.claude/bos-run.py <skill>)")
-    n_skills, n_cmds = _install_skills(_bos_home(), CONFIG_PATH)
+    n_skills, n_cmds = _install_skills(_bos_home(), CONFIG_PATH, with_extras, extras)
     print(f"Made {n_skills} skills + {n_cmds} commands discoverable in ~/.claude/")
     print()
     print("Next: run `python tools/check-install.py` to verify everything works.")
     return 0
 
 
-def _write_keyless() -> int:
+def _write_keyless(with_extras: bool = False,
+                   extras: list[str] | None = None) -> int:
     """Finish setup without a TrustPager key.
 
     Writes bos_home into bos.json and deploys the launcher shim so the
@@ -436,7 +516,7 @@ def _write_keyless() -> int:
     _write_bos_config(cfg)
     shim = _write_launcher_shim()
     print(f"Wrote {shim}  (skills run via: python ~/.claude/bos-run.py <skill>)")
-    n_skills, n_cmds = _install_skills(_bos_home(), CONFIG_PATH)
+    n_skills, n_cmds = _install_skills(_bos_home(), CONFIG_PATH, with_extras, extras)
     print(f"Made {n_skills} skills + {n_cmds} commands discoverable in ~/.claude/")
     print()
     print("No key set. The keyless floor is ready to use. "
@@ -452,6 +532,16 @@ def main() -> int:
                         help="Overwrite an existing key without prompting")
     parser.add_argument("--skip-deps", action="store_true",
                         help="Skip installing the bundled document stack")
+    parser.add_argument("--with-extras", action="store_true",
+                        help="Also install the optional extras pack (video, social "
+                             "content, ads, coaching). Remembered for later updates.")
+    parser.add_argument("--extra", action="append", default=[], metavar="NAME",
+                        help="Install one skill from the extras pack (repeatable). "
+                             "Remembered for later updates.")
+    parser.add_argument("--non-interactive", action="store_true",
+                        help="Never ask anything: keep a key that is already set, "
+                             "otherwise finish without one. Used by TrustPager for "
+                             "Windows, which connects the key itself afterwards.")
     args = parser.parse_args()
 
     print("Business Operating System: first-run setup")
@@ -493,10 +583,14 @@ def main() -> int:
                 print(f"Updated bos_home in {CONFIG_PATH}")
             shim = _write_launcher_shim()
             print(f"Ensured launcher shim at {shim}")
-            n_skills, n_cmds = _install_skills(_bos_home(), CONFIG_PATH)
+            n_skills, n_cmds = _install_skills(_bos_home(), CONFIG_PATH,
+                                               args.with_extras, args.extra)
             print(f"Made {n_skills} skills + {n_cmds} commands discoverable in ~/.claude/")
             print("Re-run with --force to replace the key, or skip setup entirely.")
             return 0
+
+    if args.non_interactive:
+        return _write_keyless(args.with_extras, args.extra)
 
     detected = _find_key_in_mcp_config()
     if detected:
@@ -504,20 +598,20 @@ def main() -> int:
         print(f"  (ends ...{detected[-4:]}).")
         choice = input("Use this key for skill scripts too? [Y/n] ").strip().lower()
         if choice in ("", "y", "yes"):
-            return _write_key(detected)
+            return _write_key(detected, args.with_extras, args.extra)
 
     print("Get your key from: https://app.trustpager.com/settings/api")
     print()
     key = input("Paste your tp_live_... key (or press Enter to skip): ").strip()
     if not key:
-        return _write_keyless()
+        return _write_keyless(args.with_extras, args.extra)
     if not key.startswith("tp_live_"):
         print(f"WARNING: key doesn't start with 'tp_live_'. Got '{key[:10]}...'",
               file=sys.stderr)
         confirm = input("Use it anyway? [y/N] ").strip().lower()
         if confirm not in ("y", "yes"):
             return 2
-    return _write_key(key)
+    return _write_key(key, args.with_extras, args.extra)
 
 
 if __name__ == "__main__":

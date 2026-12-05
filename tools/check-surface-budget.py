@@ -69,7 +69,9 @@ def _over(paths: list[Path], cap: int) -> list[tuple[str, int]]:
 
 
 def scan() -> int:
-    skills = list((REPO_ROOT / "skills").glob("*/SKILL.md"))
+    # The extras pack counts too: an installed extra loads at session start
+    # exactly like a default skill.
+    skills = list((REPO_ROOT / "skills").glob("*/SKILL.md")) +         list((REPO_ROOT / "extras" / "skills").glob("*/SKILL.md"))
     commands = list((REPO_ROOT / "commands").glob("*.md"))
 
     skill_over = _over(skills, SKILL_CAP)

@@ -9,6 +9,7 @@
   "assemble-content-pack": {
     "data_path": "local",
     "function_slot": "social",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -31,13 +32,7 @@
     "function_slot": "crm",
     "requires_credential": "mcp",
     "requires_driver": "trustpager",
-    "status": "active",
-    "uses_tools": [
-      "mcp__trustpager__list_automations",
-      "mcp__trustpager__list_automation_runs",
-      "mcp__trustpager__update_automation",
-      "mcp__trustpager__disable_automation"
-    ]
+    "status": "active"
   },
   "audit-my-data": {
     "data_path": "mcp_tools",
@@ -71,6 +66,7 @@
   "brand-my-workspace": {
     "data_path": "local",
     "function_slot": "creative",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -78,6 +74,7 @@
   "break-down-a-channel": {
     "data_path": "local",
     "function_slot": "research",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -92,6 +89,7 @@
   "build-customer-voice": {
     "data_path": "local",
     "function_slot": "strategy",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "markitdown",
     "status": "active"
@@ -139,6 +137,7 @@
   "build-my-proof": {
     "data_path": "reasoning_only",
     "function_slot": "strategy",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -153,6 +152,7 @@
   "build-social-strategy": {
     "data_path": "reasoning_only",
     "function_slot": "social",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -194,9 +194,24 @@
     "requires_driver": "trustpager",
     "status": "active"
   },
+  "check-my-portals": {
+    "data_path": "mcp_tools",
+    "function_slot": "crm",
+    "requires_credential": "mcp",
+    "requires_driver": "trustpager",
+    "status": "active"
+  },
+  "check-my-voice-agents": {
+    "data_path": "mcp_tools",
+    "function_slot": "crm",
+    "requires_credential": "mcp",
+    "requires_driver": "trustpager",
+    "status": "active"
+  },
   "coach-my-calls": {
     "data_path": "reasoning_only",
     "function_slot": "strategy",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -204,6 +219,7 @@
   "compare-documents": {
     "data_path": "local",
     "function_slot": "documents",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "markitdown",
     "status": "active"
@@ -228,6 +244,7 @@
   "describe-a-product": {
     "data_path": "reasoning_only",
     "function_slot": "social",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -235,6 +252,7 @@
   "design-my-scenes": {
     "data_path": "local",
     "function_slot": "creative",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -289,6 +307,7 @@
   "find-my-next-move": {
     "data_path": "reasoning_only",
     "function_slot": "strategy",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -335,6 +354,7 @@
   "grill-me-on-this-decision": {
     "data_path": "reasoning_only",
     "function_slot": "strategy",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -439,6 +459,7 @@
   "make-my-video": {
     "data_path": "local",
     "function_slot": "creative",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "render",
     "status": "active"
@@ -446,6 +467,7 @@
   "make-product-demo": {
     "data_path": "local",
     "function_slot": "creative",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "render",
     "status": "active"
@@ -453,6 +475,7 @@
   "make-social-post": {
     "data_path": "local",
     "function_slot": "social",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "render",
     "status": "active"
@@ -460,6 +483,7 @@
   "make-thumbnail": {
     "data_path": "local",
     "function_slot": "creative",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "render",
     "status": "active"
@@ -530,13 +554,22 @@
   "package-my-video": {
     "data_path": "local",
     "function_slot": "creative",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
+    "status": "active"
+  },
+  "pipeline-status": {
+    "data_path": "mcp_tools",
+    "function_slot": "crm",
+    "requires_credential": "mcp",
+    "requires_driver": "trustpager",
     "status": "active"
   },
   "plan-my-ads": {
     "data_path": "reasoning_only",
     "function_slot": "ads",
+    "pack": "extras",
     "reads_for_profile": [
       "offer",
       "audience",
@@ -549,6 +582,7 @@
   "plan-my-content": {
     "data_path": "reasoning_only",
     "function_slot": "social",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -556,6 +590,7 @@
   "plan-my-roadmap": {
     "data_path": "reasoning_only",
     "function_slot": "strategy",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -563,6 +598,7 @@
   "plan-my-youtube": {
     "data_path": "local",
     "function_slot": "strategy",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -626,6 +662,7 @@
   "research-before-call": {
     "data_path": "fetch_rest",
     "function_slot": "research",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "firecrawl",
     "status": "active"
@@ -633,8 +670,16 @@
   "research-my-channel": {
     "data_path": "fetch_rest",
     "function_slot": "research",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
+    "status": "active"
+  },
+  "research-my-keywords": {
+    "data_path": "mcp_tools",
+    "function_slot": "research",
+    "requires_credential": "mcp",
+    "requires_driver": "trustpager",
     "status": "active"
   },
   "review-team-draft": {
@@ -651,6 +696,7 @@
   "run-my-ads": {
     "data_path": "mcp_tools",
     "function_slot": "ads",
+    "pack": "extras",
     "requires_credential": "mcp",
     "requires_driver": "meta-ads",
     "status": "active",
@@ -675,6 +721,7 @@
   "script-my-video": {
     "data_path": "local",
     "function_slot": "creative",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -684,13 +731,14 @@
     "function_slot": "comms",
     "requires_credential": "mcp",
     "requires_driver": "trustpager",
-    "status": "active",
-    "uses_tools": [
-      "mcp__trustpager__send_email",
-      "mcp__trustpager__reply_to_email",
-      "mcp__trustpager__list_opportunity_files",
-      "mcp__trustpager__schedule_communication"
-    ]
+    "status": "active"
+  },
+  "send-email-blast": {
+    "data_path": "mcp_tools",
+    "function_slot": "comms",
+    "requires_credential": "mcp",
+    "requires_driver": "trustpager",
+    "status": "active"
   },
   "send-for-signing": {
     "data_path": "mcp_tools",
@@ -704,6 +752,13 @@
       "mcp__trustpager__search_opportunities"
     ]
   },
+  "set-up-a-portal": {
+    "data_path": "mcp_tools",
+    "function_slot": "crm",
+    "requires_credential": "mcp",
+    "requires_driver": "trustpager",
+    "status": "active"
+  },
   "set-up-a-routine": {
     "data_path": "mcp_tools",
     "function_slot": "comms",
@@ -714,6 +769,7 @@
   "set-up-referrals": {
     "data_path": "reasoning_only",
     "function_slot": "strategy",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -833,6 +889,13 @@
     "requires_driver": "none",
     "status": "active"
   },
+  "turn-quote-into-job": {
+    "data_path": "mcp_tools",
+    "function_slot": "crm",
+    "requires_credential": "mcp",
+    "requires_driver": "trustpager",
+    "status": "active"
+  },
   "update-bos": {
     "data_path": "reasoning_only",
     "function_slot": "floor",
@@ -850,6 +913,7 @@
   "voice-my-video": {
     "data_path": "local",
     "function_slot": "creative",
+    "pack": "extras",
     "requires_credential": "key",
     "requires_driver": "render",
     "status": "active"
@@ -870,6 +934,7 @@
   "what-worked": {
     "data_path": "local",
     "function_slot": "research",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -879,6 +944,13 @@
     "function_slot": "floor",
     "requires_credential": "none",
     "requires_driver": "none",
+    "status": "active"
+  },
+  "who-to-call-back": {
+    "data_path": "mcp_tools",
+    "function_slot": "crm",
+    "requires_credential": "mcp",
+    "requires_driver": "trustpager",
     "status": "active"
   },
   "why-didnt-it-fire": {
@@ -914,14 +986,7 @@
     "function_slot": "comms",
     "requires_credential": "mcp",
     "requires_driver": "trustpager",
-    "status": "active",
-    "uses_tools": [
-      "mcp__trustpager__update_automation_action",
-      "mcp__trustpager__add_automation_action",
-      "mcp__trustpager__create_automation",
-      "mcp__trustpager__add_auto_queue_step",
-      "mcp__trustpager__update_auto_queue_step"
-    ]
+    "status": "active"
   },
   "work-order-radar": {
     "data_path": "mcp_tools",
@@ -944,6 +1009,7 @@
   "write-a-job-ad": {
     "data_path": "reasoning_only",
     "function_slot": "people",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -958,6 +1024,7 @@
   "write-a-policy": {
     "data_path": "reasoning_only",
     "function_slot": "people",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -979,6 +1046,7 @@
   "write-post-copy": {
     "data_path": "reasoning_only",
     "function_slot": "social",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"
@@ -986,6 +1054,7 @@
   "write-prompt": {
     "data_path": "reasoning_only",
     "function_slot": "floor",
+    "pack": "extras",
     "requires_credential": "none",
     "requires_driver": "none",
     "status": "active"

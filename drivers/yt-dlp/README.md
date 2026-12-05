@@ -1,4 +1,4 @@
-# The `yt-dlp` driver — an optional keyless local deepener
+# The `yt-dlp` driver: an optional keyless local deepener
 
 This folder documents `yt-dlp`, the one **`local`-kind** driver on the YouTube
 factory floor. It is a reference and a scope note, not a runtime dependency: it
@@ -23,9 +23,9 @@ local binary with no account and no connection to authorize. Because it is not a
 connected kind (the connected kinds are `claude_mcp` and `keyed_cli`), it ships a
 deliberately small footprint:
 
-- **`__init__.py`** — the top-level `DRIVER` dict, so the connector gate can
+- **`__init__.py`**: the top-level `DRIVER` dict, so the connector gate can
   confirm the kind is canonical.
-- **`README.md`** — this file: what the tool is, the honest boundary, and how the
+- **`README.md`**: this file: what the tool is, the honest boundary, and how the
   skill offers it.
 
 It ships **no `connect.md`** and **no `connectors.md` card**. Those two artifacts
@@ -39,7 +39,7 @@ or live-money action to guard.
 mechanically bound to this driver. The blueprint is an **offered deepener the
 skill body names**, not a hard dependency, which keeps the skill keyless-clean.
 
-## The honest boundary — where Firecrawl already suffices (Decision 5)
+## The honest boundary: where Firecrawl already suffices (Decision 5)
 
 `research-my-channel` is **Firecrawl-powered by default**, and for most of what
 channel research needs, Firecrawl alone is enough. Default to Firecrawl for the
@@ -124,7 +124,7 @@ only and under-counts a channel that leans on either.
 
 **What it does NOT return:** dates. In flat mode `upload_date` and `timestamp` are
 null on every entry. So `break-down-a-channel` uses **upload order** as its
-timeline axis, never a calendar date, and its engine (`tools/channel_breakdown.py`)
+timeline axis, never a calendar date, and its engine (`extras/tools/channel_breakdown.py`)
 works entirely from order plus view counts. Exact dates, if ever wanted to label
 the handful of videos around an inflection, cost one non-flat per-video call each
 and are fetched only for that handful, never for the whole channel.

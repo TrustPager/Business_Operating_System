@@ -327,5 +327,99 @@ class TestInstallSkillsNoSourceDirs(unittest.TestCase):
             self.assertEqual(n_cmds, 0)
 
 
+class TestInstallSkillsExtrasPack(unittest.TestCase):
+    """The extras pack installs only when asked, and an existing extra is kept."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._tmp.name)
+        self.bos = _make_bos_home(self.tmp)
+        for name in ("extra-one", "extra-two"):
+            d = self.bos / "extras" / "skills" / name
+            d.mkdir(parents=True)
+            (d / "SKILL.md").write_text(f"# {name}\n", encoding="utf-8")
+        self.claude_dir = self.tmp / ".claude"
+        self.config_path = self.claude_dir / "bos.json"
+        self.skills = self.claude_dir / "skills"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _install(self, **kwargs) -> str:
+        with patch("sys.stdout", new_callable=StringIO) as out:
+            _SETUP._install_skills(str(self.bos), self.config_path, **kwargs)
+        return out.getvalue()
+
+    def _cfg(self) -> dict:
+        return json.loads(self.config_path.read_text(encoding="utf-8"))
+
+    def test_default_install_leaves_extras_out(self):
+        output = self._install()
+        self.assertTrue((self.skills / "demo-skill" / "SKILL.md").is_file())
+        self.assertFalse((self.skills / "extra-one").exists())
+        self.assertFalse((self.skills / "extra-two").exists())
+        self.assertIn("--with-extras", output,
+                      "The default install should say how to add the extras")
+
+    def test_with_extras_installs_the_whole_pack_and_is_remembered(self):
+        self._install(with_extras=True)
+        self.assertTrue((self.skills / "extra-one" / "SKILL.md").is_file())
+        self.assertTrue((self.skills / "extra-two" / "SKILL.md").is_file())
+        self.assertIs(self._cfg().get("with_extras"), True)
+        # The update path (no flag) keeps refreshing the whole pack.
+        (self.skills / "extra-two" / "SKILL.md").write_text("# STALE\n", encoding="utf-8")
+        self._install()
+        self.assertIn("extra-two", (self.skills / "extra-two" / "SKILL.md").read_text(
+            encoding="utf-8"))
+
+    def test_one_chosen_extra_installs_alone_and_is_remembered(self):
+        self._install(extras=["extra-one"])
+        self.assertTrue((self.skills / "extra-one").is_dir())
+        self.assertFalse((self.skills / "extra-two").exists())
+        self.assertEqual(self._cfg().get("extra_skills"), ["extra-one"])
+
+    def test_unknown_extra_is_warned_and_not_remembered(self):
+        output = self._install(extras=["no-such-extra"])
+        self.assertIn("no-such-extra", output)
+        self.assertNotIn("extra_skills", self._cfg())
+
+    def test_existing_install_keeps_a_skill_that_moved_into_extras(self):
+        """An install from before the move owns `extra-one` (it used to be a
+        default skill). An update must refresh it from extras/, never drop it."""
+        self.skills.mkdir(parents=True)
+        old = self.skills / "extra-one"
+        old.mkdir()
+        (old / "SKILL.md").write_text("# OLD COPY\n", encoding="utf-8")
+        self.config_path.write_text(json.dumps(
+            {"installed_skills": ["demo-skill", "extra-one"]}), encoding="utf-8")
+
+        self._install()
+
+        self.assertIn("extra-one", (old / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertNotIn("OLD COPY", (old / "SKILL.md").read_text(encoding="utf-8"))
+        self.assertFalse((self.skills / "extra-two").exists())
+        self.assertIn("extra-one", self._cfg()["installed_skills"])
+
+    def test_nothing_is_ever_deleted_from_claude_skills(self):
+        """A BOS-owned skill that no longer exists anywhere in the repo stays."""
+        self.skills.mkdir(parents=True)
+        gone = self.skills / "retired-skill"
+        gone.mkdir()
+        (gone / "SKILL.md").write_text("# retired\n", encoding="utf-8")
+        self.config_path.write_text(json.dumps(
+            {"installed_skills": ["retired-skill"]}), encoding="utf-8")
+        self._install()
+        self.assertTrue((gone / "SKILL.md").is_file())
+
+    def test_user_skill_with_an_extras_name_is_not_overwritten(self):
+        self.skills.mkdir(parents=True)
+        mine = self.skills / "extra-one"
+        mine.mkdir()
+        (mine / "SKILL.md").write_text("# mine\n", encoding="utf-8")
+        output = self._install(with_extras=True)
+        self.assertEqual((mine / "SKILL.md").read_text(encoding="utf-8"), "# mine\n")
+        self.assertIn("skip", output.lower())
+
+
 if __name__ == "__main__":
     unittest.main()
