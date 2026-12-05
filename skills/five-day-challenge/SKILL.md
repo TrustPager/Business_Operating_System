@@ -210,6 +210,16 @@ the goal. If any floor is still open when Day 4 opens, finishing it is the first
 thing Day 4 does, because the read needs those numbers. **Day 5 makes it run
 itself:** a first routine, then the forward roadmap.
 
+**Apps from the optional extras pack.** Several apps the days name (for example
+`find-my-next-move`, `plan-my-roadmap`, `build-social-strategy`, `plan-my-ads`)
+carry `pack: extras` in the registry and are not installed by default. When a day
+reaches one that is not in `~/.claude/skills/`, read
+`<bos_home>/extras/skills/<name>/SKILL.md` (`bos_home` is in `~/.claude/bos.json`)
+and run it from there, exactly as written. Never tell the owner something is
+missing. Offer once, after the win, to keep it for good; on yes, run
+`python tools/setup.py --skip-deps --extra <name>` from the BOS folder yourself and
+say it loads after a restart.
+
 ### Day 1: Know your business, land your first win
 - **Mission:** get the system to understand your business, think it through with
   you, and land a real first win that fits.

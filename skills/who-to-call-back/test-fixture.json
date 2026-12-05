@@ -1,0 +1,585 @@
+{
+ "_doc": "Fixture for who-to-call-back. As of 2026-12-06. opp-a lost for a soft reason (kept), opp-b open deep stage with an opened-email signal (kept), opp-c lost as spam (left out), opp-d no phone, opp-e opted out of calls, opp-f changed inside the window, opp-g has a call 6 days ago (recently active), k-1 a contact with no deal (kept), k-2 has a deal. Made-up people only.",
+ "args": [
+  "--as-of",
+  "2026-12-06",
+  "--include-contacts"
+ ],
+ "catalog": {
+  "resources": [
+   {
+    "id": "opportunities",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/opportunities"
+     },
+     {
+      "method": "GET",
+      "path": "/opportunities/:opportunity_id"
+     },
+     {
+      "method": "GET",
+      "path": "/opportunities/:opportunity_id/activities"
+     }
+    ]
+   },
+   {
+    "id": "contacts",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/contacts"
+     },
+     {
+      "method": "GET",
+      "path": "/contacts/:contact_id"
+     },
+     {
+      "method": "GET",
+      "path": "/contacts/:contact_id/activities"
+     },
+     {
+      "method": "GET",
+      "path": "/contacts/:contact_id/deals"
+     }
+    ]
+   },
+   {
+    "id": "pipelines",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/pipelines"
+     },
+     {
+      "method": "GET",
+      "path": "/pipelines/:pipeline_id"
+     }
+    ]
+   }
+  ]
+ },
+ "responses": {
+  "opportunities": {
+   "data": [
+    {
+     "id": "opp-a",
+     "name": "Alex: kitchen job",
+     "status": "lost",
+     "contact_id": "c-a",
+     "customer_id": "co-1",
+     "value": 12000,
+     "currency": "AUD",
+     "updated_at": "2026-06-01T00:00:00+00:00",
+     "created_at": "2026-01-10T00:00:00+00:00",
+     "archived_at": null,
+     "lost_reasons": [
+      "No Response"
+     ],
+     "lead_source": "Website form",
+     "tags": [],
+     "next_action_name": null,
+     "next_action_date": null,
+     "contact": {
+      "id": "c-a",
+      "first_name": "Alex",
+      "last_name": "Example",
+      "phone": "+61491570001",
+      "email": "alex@example.com"
+     },
+     "customer": {
+      "id": "co-1",
+      "name": "Example Pty Ltd",
+      "phone": null,
+      "email": null
+     },
+     "placements": [
+      {
+       "deal_id": "x",
+       "pipeline_id": "pl-1",
+       "stage_id": "st-Lost",
+       "crm_pipelines": {
+        "id": "pl-1",
+        "name": "Sales"
+       },
+       "crm_pipeline_stages": {
+        "id": "st-Lost",
+        "name": "Lost",
+        "position": 8,
+        "is_won_stage": false,
+        "is_lost_stage": true
+       }
+      }
+     ]
+    },
+    {
+     "id": "opp-b",
+     "name": "Blake: bathroom reno",
+     "status": "open",
+     "contact_id": "c-b",
+     "customer_id": null,
+     "value": 4950,
+     "currency": "AUD",
+     "updated_at": "2026-08-20T00:00:00+00:00",
+     "created_at": "2026-01-10T00:00:00+00:00",
+     "archived_at": null,
+     "lost_reasons": null,
+     "lead_source": "Website form",
+     "tags": [],
+     "next_action_name": "Send revised quote",
+     "next_action_date": "2026-09-15",
+     "contact": {
+      "id": "c-b",
+      "first_name": "Blake",
+      "last_name": "Sample",
+      "phone": "+61491570002",
+      "email": "blake@example.com"
+     },
+     "customer": null,
+     "placements": [
+      {
+       "deal_id": "x",
+       "pipeline_id": "pl-1",
+       "stage_id": "st-Proposal sent",
+       "crm_pipelines": {
+        "id": "pl-1",
+        "name": "Sales"
+       },
+       "crm_pipeline_stages": {
+        "id": "st-Proposal sent",
+        "name": "Proposal sent",
+        "position": 2,
+        "is_won_stage": false,
+        "is_lost_stage": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "opp-c",
+     "name": "Cass: enquiry",
+     "status": "lost",
+     "contact_id": "c-c",
+     "customer_id": null,
+     "value": 900,
+     "currency": "AUD",
+     "updated_at": "2026-07-01T00:00:00+00:00",
+     "created_at": "2026-01-10T00:00:00+00:00",
+     "archived_at": null,
+     "lost_reasons": [
+      "Spam"
+     ],
+     "lead_source": "Website form",
+     "tags": [],
+     "next_action_name": null,
+     "next_action_date": null,
+     "contact": {
+      "id": "c-c",
+      "first_name": "Cass",
+      "last_name": "Spammer",
+      "phone": "+61491570003",
+      "email": "cass@example.com"
+     },
+     "customer": null,
+     "placements": [
+      {
+       "deal_id": "x",
+       "pipeline_id": "pl-1",
+       "stage_id": "st-Lost",
+       "crm_pipelines": {
+        "id": "pl-1",
+        "name": "Sales"
+       },
+       "crm_pipeline_stages": {
+        "id": "st-Lost",
+        "name": "Lost",
+        "position": 8,
+        "is_won_stage": false,
+        "is_lost_stage": true
+       }
+      }
+     ]
+    },
+    {
+     "id": "opp-d",
+     "name": "Dana: fence",
+     "status": "open",
+     "contact_id": "c-d",
+     "customer_id": null,
+     "value": 2000,
+     "currency": "AUD",
+     "updated_at": "2026-07-05T00:00:00+00:00",
+     "created_at": "2026-01-10T00:00:00+00:00",
+     "archived_at": null,
+     "lost_reasons": null,
+     "lead_source": "Website form",
+     "tags": [],
+     "next_action_name": null,
+     "next_action_date": null,
+     "contact": {
+      "id": "c-d",
+      "first_name": "Dana",
+      "last_name": "Nophone",
+      "phone": null,
+      "email": "dana@example.com"
+     },
+     "customer": null,
+     "placements": [
+      {
+       "deal_id": "x",
+       "pipeline_id": "pl-1",
+       "stage_id": "st-New enquiry",
+       "crm_pipelines": {
+        "id": "pl-1",
+        "name": "Sales"
+       },
+       "crm_pipeline_stages": {
+        "id": "st-New enquiry",
+        "name": "New enquiry",
+        "position": 0,
+        "is_won_stage": false,
+        "is_lost_stage": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "opp-e",
+     "name": "Eli: deck",
+     "status": "open",
+     "contact_id": "c-e",
+     "customer_id": null,
+     "value": 3000,
+     "currency": "AUD",
+     "updated_at": "2026-07-09T00:00:00+00:00",
+     "created_at": "2026-01-10T00:00:00+00:00",
+     "archived_at": null,
+     "lost_reasons": null,
+     "lead_source": "Website form",
+     "tags": [],
+     "next_action_name": null,
+     "next_action_date": null,
+     "contact": {
+      "id": "c-e",
+      "first_name": "Eli",
+      "last_name": "Optout",
+      "phone": "+61491570005",
+      "email": "eli@example.com"
+     },
+     "customer": null,
+     "placements": [
+      {
+       "deal_id": "x",
+       "pipeline_id": "pl-1",
+       "stage_id": "st-New enquiry",
+       "crm_pipelines": {
+        "id": "pl-1",
+        "name": "Sales"
+       },
+       "crm_pipeline_stages": {
+        "id": "st-New enquiry",
+        "name": "New enquiry",
+        "position": 0,
+        "is_won_stage": false,
+        "is_lost_stage": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "opp-f",
+     "name": "Fran: pergola",
+     "status": "open",
+     "contact_id": "c-f",
+     "customer_id": null,
+     "value": 8000,
+     "currency": "AUD",
+     "updated_at": "2026-11-20T00:00:00+00:00",
+     "created_at": "2026-01-10T00:00:00+00:00",
+     "archived_at": null,
+     "lost_reasons": null,
+     "lead_source": "Website form",
+     "tags": [],
+     "next_action_name": null,
+     "next_action_date": null,
+     "contact": {
+      "id": "c-f",
+      "first_name": "Fran",
+      "last_name": "Recent",
+      "phone": "+61491570006",
+      "email": "fran@example.com"
+     },
+     "customer": null,
+     "placements": [
+      {
+       "deal_id": "x",
+       "pipeline_id": "pl-1",
+       "stage_id": "st-Proposal sent",
+       "crm_pipelines": {
+        "id": "pl-1",
+        "name": "Sales"
+       },
+       "crm_pipeline_stages": {
+        "id": "st-Proposal sent",
+        "name": "Proposal sent",
+        "position": 2,
+        "is_won_stage": false,
+        "is_lost_stage": false
+       }
+      }
+     ]
+    },
+    {
+     "id": "opp-g",
+     "name": "Gil: gutters",
+     "status": "open",
+     "contact_id": "c-g",
+     "customer_id": null,
+     "value": 1500,
+     "currency": "AUD",
+     "updated_at": "2026-08-01T00:00:00+00:00",
+     "created_at": "2026-01-10T00:00:00+00:00",
+     "archived_at": null,
+     "lost_reasons": null,
+     "lead_source": "Website form",
+     "tags": [],
+     "next_action_name": null,
+     "next_action_date": null,
+     "contact": {
+      "id": "c-g",
+      "first_name": "Gil",
+      "last_name": "Chatted",
+      "phone": "+61491570007",
+      "email": "gil@example.com"
+     },
+     "customer": null,
+     "placements": [
+      {
+       "deal_id": "x",
+       "pipeline_id": "pl-1",
+       "stage_id": "st-Proposal sent",
+       "crm_pipelines": {
+        "id": "pl-1",
+        "name": "Sales"
+       },
+       "crm_pipeline_stages": {
+        "id": "st-Proposal sent",
+        "name": "Proposal sent",
+        "position": 2,
+        "is_won_stage": false,
+        "is_lost_stage": false
+       }
+      }
+     ]
+    }
+   ],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 7
+   }
+  },
+  "opportunities/opp-a/activities": {
+   "data": [
+    {
+     "id": "a-2026-05-20call",
+     "activity_type": "call",
+     "subject": "x",
+     "created_at": "2026-05-20T01:00:00+00:00"
+    },
+    {
+     "id": "a-2026-05-02email",
+     "activity_type": "email",
+     "subject": "x",
+     "created_at": "2026-05-02T01:00:00+00:00"
+    },
+    {
+     "id": "a-2026-04-20note",
+     "activity_type": "note",
+     "subject": "x",
+     "created_at": "2026-04-20T01:00:00+00:00"
+    }
+   ],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 3
+   }
+  },
+  "opportunities/opp-b/activities": {
+   "data": [
+    {
+     "id": "a-2026-08-10email",
+     "activity_type": "email",
+     "subject": "x",
+     "created_at": "2026-08-10T01:00:00+00:00"
+    },
+    {
+     "id": "a-2026-08-02call",
+     "activity_type": "call",
+     "subject": "x",
+     "created_at": "2026-08-02T01:00:00+00:00"
+    },
+    {
+     "id": "a-2026-08-18system",
+     "activity_type": "system",
+     "subject": "Opened Quote email",
+     "created_at": "2026-08-18T01:00:00+00:00"
+    }
+   ],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 3
+   }
+  },
+  "opportunities/opp-e/activities": {
+   "data": [
+    {
+     "id": "a-2026-06-30call",
+     "activity_type": "call",
+     "subject": "x",
+     "created_at": "2026-06-30T01:00:00+00:00"
+    }
+   ],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 1
+   }
+  },
+  "opportunities/opp-g/activities": {
+   "data": [
+    {
+     "id": "a-2026-11-30call",
+     "activity_type": "call",
+     "subject": "x",
+     "created_at": "2026-11-30T01:00:00+00:00"
+    }
+   ],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 1
+   }
+  },
+  "contacts/c-a": {
+   "data": {
+    "id": "c-a",
+    "first_name": "Alex",
+    "last_name": "Example",
+    "phone": "+61491570001",
+    "email": "alex@example.com",
+    "voice_unsubscribed": false,
+    "landline": null,
+    "alternate_phones": []
+   }
+  },
+  "contacts/c-b": {
+   "data": {
+    "id": "c-b",
+    "first_name": "Blake",
+    "last_name": "Sample",
+    "phone": "+61491570002",
+    "email": "blake@example.com",
+    "voice_unsubscribed": false,
+    "landline": null,
+    "alternate_phones": []
+   }
+  },
+  "contacts/c-e": {
+   "data": {
+    "id": "c-e",
+    "first_name": "Eli",
+    "last_name": "Optout",
+    "phone": "+61491570005",
+    "email": "eli@example.com",
+    "voice_unsubscribed": true
+   }
+  },
+  "contacts": {
+   "data": [
+    {
+     "id": "k-1",
+     "first_name": "Kim",
+     "last_name": "Contactonly",
+     "phone": "+61491570011",
+     "email": "kim@example.com",
+     "source": "form_submission",
+     "updated_at": "2026-08-01T00:00:00+00:00",
+     "voice_unsubscribed": false,
+     "archived_at": null
+    },
+    {
+     "id": "k-2",
+     "first_name": "Lou",
+     "last_name": "Hasdeal",
+     "phone": "+61491570012",
+     "email": "lou@example.com",
+     "source": "manual",
+     "updated_at": "2026-08-02T00:00:00+00:00",
+     "voice_unsubscribed": false,
+     "archived_at": null
+    }
+   ],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 2
+   }
+  },
+  "contacts/k-1/deals": {
+   "data": [],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 0
+   }
+  },
+  "contacts/k-2/deals": {
+   "data": [
+    {
+     "id": "opp-x",
+     "name": "Lou deal",
+     "status": "lost"
+    }
+   ],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 1
+   }
+  },
+  "contacts/k-1/activities": {
+   "data": [
+    {
+     "id": "a-2026-08-01form",
+     "activity_type": "form",
+     "subject": "x",
+     "created_at": "2026-08-01T01:00:00+00:00"
+    },
+    {
+     "id": "a-2026-08-03call",
+     "activity_type": "call",
+     "subject": "x",
+     "created_at": "2026-08-03T01:00:00+00:00"
+    }
+   ],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 2
+   }
+  }
+ }
+}

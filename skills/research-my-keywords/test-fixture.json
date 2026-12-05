@@ -1,0 +1,268 @@
+{
+ "_doc": "Offline fixture for `python tools/test-skill.py research-my-keywords`. All data is made up. It writes up two saved runs (a keyword research run and a competitor run) with --run, which is free and writes no files under --json-only: it checks the clean-up of rows, the question list, the easy wins and the page grouping.",
+ "args": [
+  "--run",
+  "00000000-0000-4000-8000-000000000080",
+  "--run",
+  "00000000-0000-4000-8000-000000000081"
+ ],
+ "catalog": {
+  "resources": [
+   {
+    "id": "seo",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/seo-research/runs"
+     },
+     {
+      "method": "GET",
+      "path": "/seo-research/runs/:run_id"
+     },
+     {
+      "method": "GET",
+      "path": "/seo-research/locations"
+     },
+     {
+      "method": "POST",
+      "path": "/seo-research/keyword-research"
+     },
+     {
+      "method": "POST",
+      "path": "/seo-research/competitor-gap"
+     },
+     {
+      "method": "POST",
+      "path": "/seo-research/serp-snapshot"
+     }
+    ]
+   },
+   {
+    "id": "websites",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/websites"
+     }
+    ]
+   }
+  ]
+ },
+ "responses": {
+  "seo-research/runs/00000000-0000-4000-8000-000000000080": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000080",
+    "tool": "keyword_research",
+    "status": "completed",
+    "credits_charged": 5,
+    "result_count": 12,
+    "params": {
+     "seed_keywords": [
+      "house painter"
+     ],
+     "location": "AU",
+     "language": "en"
+    },
+    "results": [
+     {
+      "id": "00000000-0000-4000-8000-000000001000",
+      "run_id": "00000000-0000-4000-8000-000000000080",
+      "keyword": "house painter",
+      "search_volume": 880,
+      "cpc": 1.5,
+      "competition": 0.5,
+      "competition_level": "MEDIUM",
+      "keyword_difficulty": 28,
+      "search_intent": "commercial",
+      "position": null,
+      "url": null,
+      "source": "keyword_research"
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000001001",
+      "run_id": "00000000-0000-4000-8000-000000000080",
+      "keyword": "house painter melbourne",
+      "search_volume": 320,
+      "cpc": 1.5,
+      "competition": 0.6,
+      "competition_level": "MEDIUM",
+      "keyword_difficulty": 35,
+      "search_intent": "commercial",
+      "position": null,
+      "url": null,
+      "source": "keyword_research"
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000001002",
+      "run_id": "00000000-0000-4000-8000-000000000080",
+      "keyword": "house painter near me",
+      "search_volume": 210,
+      "cpc": 1.5,
+      "competition": 0.4,
+      "competition_level": "MEDIUM",
+      "keyword_difficulty": 30,
+      "search_intent": "commercial",
+      "position": null,
+      "url": null,
+      "source": "keyword_research"
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000001003",
+      "run_id": "00000000-0000-4000-8000-000000000080",
+      "keyword": "how much does a house painter cost",
+      "search_volume": 170,
+      "cpc": 1.5,
+      "competition": 0.3,
+      "competition_level": "MEDIUM",
+      "keyword_difficulty": 22,
+      "search_intent": "informational",
+      "position": null,
+      "url": null,
+      "source": "keyword_research"
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000001004",
+      "run_id": "00000000-0000-4000-8000-000000000080",
+      "keyword": "house painter cost",
+      "search_volume": 150,
+      "cpc": 1.5,
+      "competition": 0.3,
+      "competition_level": "MEDIUM",
+      "keyword_difficulty": 25,
+      "search_intent": "commercial",
+      "position": null,
+      "url": null,
+      "source": "keyword_research"
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000001005",
+      "run_id": "00000000-0000-4000-8000-000000000080",
+      "keyword": "house painting prices",
+      "search_volume": 90,
+      "cpc": 1.5,
+      "competition": 0.3,
+      "competition_level": "MEDIUM",
+      "keyword_difficulty": 24,
+      "search_intent": "commercial",
+      "position": null,
+      "url": null,
+      "source": "keyword_research"
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000001006",
+      "run_id": "00000000-0000-4000-8000-000000000080",
+      "keyword": "how to choose a house painter",
+      "search_volume": 40,
+      "cpc": 1.5,
+      "competition": 0.2,
+      "competition_level": "MEDIUM",
+      "keyword_difficulty": 18,
+      "search_intent": "informational",
+      "position": null,
+      "url": null,
+      "source": "keyword_research"
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000001007",
+      "run_id": "00000000-0000-4000-8000-000000000080",
+      "keyword": "what do house painters charge per hour",
+      "search_volume": 30,
+      "cpc": 1.5,
+      "competition": 0.2,
+      "competition_level": "MEDIUM",
+      "keyword_difficulty": null,
+      "search_intent": "informational",
+      "position": null,
+      "url": null,
+      "source": "keyword_research"
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000001008",
+      "run_id": "00000000-0000-4000-8000-000000000080",
+      "keyword": "exterior house painter",
+      "search_volume": 70,
+      "cpc": 1.5,
+      "competition": 0.5,
+      "competition_level": "MEDIUM",
+      "keyword_difficulty": 41,
+      "search_intent": "commercial",
+      "position": null,
+      "url": null,
+      "source": "keyword_research"
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000001009",
+      "run_id": "00000000-0000-4000-8000-000000000080",
+      "keyword": "interior house painter",
+      "search_volume": 60,
+      "cpc": 1.5,
+      "competition": 0.5,
+      "competition_level": "MEDIUM",
+      "keyword_difficulty": 38,
+      "search_intent": "commercial",
+      "position": null,
+      "url": null,
+      "source": "keyword_research"
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000001010",
+      "run_id": "00000000-0000-4000-8000-000000000080",
+      "keyword": "house painter jobs",
+      "search_volume": 50,
+      "cpc": 1.5,
+      "competition": 0.1,
+      "competition_level": "MEDIUM",
+      "keyword_difficulty": null,
+      "search_intent": "navigational",
+      "position": null,
+      "url": null,
+      "source": "keyword_research"
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000001011",
+      "run_id": "00000000-0000-4000-8000-000000000080",
+      "keyword": "house painter reviews",
+      "search_volume": 20,
+      "cpc": 1.5,
+      "competition": 0.2,
+      "competition_level": "MEDIUM",
+      "keyword_difficulty": null,
+      "search_intent": "informational",
+      "position": null,
+      "url": null,
+      "source": "keyword_research"
+     }
+    ]
+   }
+  },
+  "seo-research/runs/00000000-0000-4000-8000-000000000081": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000081",
+    "tool": "competitor_gap",
+    "status": "completed",
+    "credits_charged": 8,
+    "result_count": 1,
+    "params": {
+     "competitor_domain": "rival.example.com",
+     "location": "AU",
+     "language": "en"
+    },
+    "results": [
+     {
+      "id": "00000000-0000-4000-8000-000000002000",
+      "run_id": "00000000-0000-4000-8000-000000000081",
+      "keyword": "painters melbourne",
+      "search_volume": 500,
+      "cpc": 2.0,
+      "competition": 0.6,
+      "keyword_difficulty": 44,
+      "search_intent": "commercial",
+      "position": 3,
+      "url": "https://rival.example.com/melbourne-painters",
+      "source": "competitor_gap"
+     }
+    ]
+   }
+  }
+ }
+}

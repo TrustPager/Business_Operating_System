@@ -1,0 +1,62 @@
+{
+  "_doc": "Offline fixture for `python tools/test-skill.py send-email-blast`. Made-up data only. Runs the read-only 'status' step for one blast: its audience size from the preview, its runs, and the send that is waiting for approval.",
+
+  "args": ["status", "c1c1c1c1-1111-4111-8111-111111111111"],
+
+  "catalog": {
+    "resources": [
+      {"id": "email-campaigns", "endpoints": [
+        {"method": "GET", "path": "/email-campaigns"},
+        {"method": "POST", "path": "/email-campaigns"},
+        {"method": "GET", "path": "/email-campaigns/:campaign_id"},
+        {"method": "PATCH", "path": "/email-campaigns/:campaign_id"},
+        {"method": "GET", "path": "/email-campaigns/:campaign_id/preview-audience"},
+        {"method": "GET", "path": "/email-campaigns/:campaign_id/sends"},
+        {"method": "GET", "path": "/email-campaigns/:campaign_id/recipients"},
+        {"method": "POST", "path": "/email-campaigns/:campaign_id/send-test"},
+        {"method": "POST", "path": "/email-campaigns/:campaign_id/schedule"},
+        {"method": "POST", "path": "/email-campaigns/:campaign_id/send"},
+        {"method": "POST", "path": "/email-campaigns/:campaign_id/sends/:send_id/pause"}
+      ]},
+      {"id": "pipelines", "endpoints": [
+        {"method": "GET", "path": "/pipelines"},
+        {"method": "GET", "path": "/pipelines/:pipeline_id"},
+        {"method": "GET", "path": "/pipelines/:pipeline_id/stages"}
+      ]},
+      {"id": "opportunities", "endpoints": [
+        {"method": "GET", "path": "/opportunities"},
+        {"method": "GET", "path": "/opportunities/lead-segments"}
+      ]},
+      {"id": "approvals", "endpoints": [
+        {"method": "GET", "path": "/approvals"},
+        {"method": "GET", "path": "/approvals/:approval_id"}
+      ]}
+    ]
+  },
+
+  "responses": {
+    "email-campaigns/c1c1c1c1-1111-4111-8111-111111111111/preview-audience": {"data": {
+      "total": 2, "capped": false,
+      "sample": [{"first_name": "Alex", "last_name": "Sample", "email": "alex@example.com"},
+                 {"first_name": "Jo", "last_name": "Example", "email": "jo@example.com"}]
+    }},
+    "email-campaigns/c1c1c1c1-1111-4111-8111-111111111111/sends": {"data": [
+      {"id": "d2d2d2d2-2222-4222-8222-222222222222", "status": "sent", "subject": "Spring check-up",
+       "sent_at": "2026-10-01T22:00:00Z", "recipient_count": 2, "sent_count": 2, "delivered_count": 2,
+       "opened_count": 1, "clicked_count": 0}
+    ]},
+    "email-campaigns/c1c1c1c1-1111-4111-8111-111111111111": {"data": {
+      "id": "c1c1c1c1-1111-4111-8111-111111111111", "name": "Seasonal check-up", "status": "ready",
+      "subject": "Time for your summer check-up", "body_html": "<p>Hi {{first_name|there}},</p><p>Book your check-up.</p>",
+      "segment_filter": {"tags": [{"name": "Past customer"}]}, "footer_config": {"chromeless": false},
+      "recipient_count": 2, "sent_count": 2, "delivered_count": 2, "opened_count": 1, "clicked_count": 0,
+      "bounced_count": 0, "unsubscribed_count": 0
+    }},
+    "approvals": {"data": [
+      {"id": "e3e3e3e3-3333-4333-8333-333333333333", "path": "/email-campaigns/c1c1c1c1-1111-4111-8111-111111111111/send",
+       "status": "pending", "request_body": {"require_approval": true}, "created_at": "2026-12-01T00:00:00Z"},
+      {"id": "f4f4f4f4-4444-4444-8444-444444444444", "path": "/email/send", "status": "pending",
+       "request_body": {"to_email": "someone@example.com"}, "created_at": "2026-12-01T00:00:00Z"}
+    ]}
+  }
+}

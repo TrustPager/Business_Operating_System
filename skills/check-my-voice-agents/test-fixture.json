@@ -1,0 +1,420 @@
+{
+ "_doc": "Offline fixture for `python tools/test-skill.py check-my-voice-agents`. All data is made up. Business: Example Plumbing. Four agents: a front desk whose line is not registered, whose greeting names another business and whose calls errored; an unpublished agent with placeholder text on a live number; an agent with no number or knowledge; a forwarder with an empty knowledge base. --days is wide so the fixed call dates sit inside the window.",
+ "args": [
+  "--days",
+  "36500"
+ ],
+ "catalog": {
+  "resources": [
+   {
+    "id": "company",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/our-company"
+     },
+     {
+      "method": "GET",
+      "path": "/our-company/settings"
+     }
+    ]
+   },
+   {
+    "id": "voice-agents",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/voice-agents"
+     },
+     {
+      "method": "GET",
+      "path": "/voice-agents/:agent_id"
+     },
+     {
+      "method": "GET",
+      "path": "/voice-agents/:agent_id/calls"
+     },
+     {
+      "method": "GET",
+      "path": "/voice-agents/:agent_id/outbound-config"
+     }
+    ]
+   },
+   {
+    "id": "phone",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/phone/numbers"
+     },
+     {
+      "method": "GET",
+      "path": "/phone/numbers/:phone_number_id"
+     }
+    ]
+   },
+   {
+    "id": "knowledge-bases",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/knowledge-bases"
+     },
+     {
+      "method": "GET",
+      "path": "/knowledge-bases/:kb_id/entries"
+     },
+     {
+      "method": "GET",
+      "path": "/knowledge-bases/:kb_id/agents"
+     }
+    ]
+   }
+  ]
+ },
+ "responses": {
+  "our-company": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000099",
+    "name": "Example Plumbing",
+    "legal_name": "Example Plumbing Pty Ltd",
+    "website_url": "https://www.example.com"
+   }
+  },
+  "voice-agents": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "agent_id": "agent_01",
+     "agent_name": "Front desk",
+     "is_published": true
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000002",
+     "agent_id": "agent_02",
+     "agent_name": "After hours",
+     "is_published": false
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000003",
+     "agent_id": "agent_03",
+     "agent_name": "Booking agent",
+     "is_published": true
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "agent_id": "agent_04",
+     "agent_name": "Forwarder",
+     "is_published": true
+    }
+   ],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "phone/numbers": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000011",
+     "phone_number": "+61491570006",
+     "status": "active",
+     "inbound_voice_agent_config_id": "00000000-0000-4000-8000-000000000001",
+     "voice_agents_ready": false,
+     "voice_agents_sync_problem": "not registered",
+     "active_inbound_mode": {
+      "type": "agent"
+     },
+     "capabilities": {
+      "voice": true
+     }
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000012",
+     "phone_number": "+61491570007",
+     "status": "active",
+     "inbound_voice_agent_config_id": "00000000-0000-4000-8000-000000000002",
+     "voice_agents_ready": true,
+     "voice_agents_sync_problem": null,
+     "active_inbound_mode": {
+      "type": "agent"
+     },
+     "capabilities": {
+      "voice": true
+     }
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000013",
+     "phone_number": "+61491570008",
+     "status": "active",
+     "inbound_voice_agent_config_id": null,
+     "voice_agents_ready": true,
+     "active_inbound_mode": {
+      "type": "none"
+     },
+     "capabilities": {
+      "voice": true
+     }
+    }
+   ],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "knowledge-bases": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000021",
+     "name": "Business facts"
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000022",
+     "name": "Empty one"
+    }
+   ],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "knowledge-bases/00000000-0000-4000-8000-000000000021/entries": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000031"
+    }
+   ],
+   "pagination": {
+    "has_more": false,
+    "total": 1
+   }
+  },
+  "knowledge-bases/00000000-0000-4000-8000-000000000022/entries": {
+   "data": [],
+   "pagination": {
+    "has_more": false,
+    "total": 0
+   }
+  },
+  "knowledge-bases/00000000-0000-4000-8000-000000000021/agents": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000041",
+     "agent_type": "voice",
+     "agent_id": "00000000-0000-4000-8000-000000000001"
+    }
+   ]
+  },
+  "knowledge-bases/00000000-0000-4000-8000-000000000022/agents": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000042",
+     "agent_type": "voice",
+     "agent_id": "00000000-0000-4000-8000-000000000004"
+    }
+   ]
+  },
+  "voice-agents/00000000-0000-4000-8000-000000000001": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "agent_id": "agent_01",
+    "agent_name": "Front desk",
+    "is_published": true,
+    "agent_role": null,
+    "phone_numbers": {
+     "inbound": [],
+     "outbound": []
+    },
+    "conversation_flow_config": {
+     "start_node_id": "n1",
+     "start_speaker": "agent",
+     "global_prompt": "You are a helpful assistant for Example Plumbing.",
+     "knowledge_base_ids": [],
+     "nodes": [
+      {
+       "id": "n1",
+       "name": "Greeting",
+       "type": "conversation",
+       "instruction": {
+        "text": "Thanks for calling Sample Electrical, this is Evie. How can I help?"
+       }
+      }
+     ]
+    },
+    "voicemail_option": {
+     "action": {
+      "type": "static_text",
+      "text": "Hi, you have reached Example Plumbing, leave a message."
+     }
+    }
+   }
+  },
+  "voice-agents/00000000-0000-4000-8000-000000000001/outbound-config": {
+   "data": []
+  },
+  "voice-agents/00000000-0000-4000-8000-000000000001/calls": {
+   "data": [
+    {
+     "call_id": "call_1",
+     "call_status": "ended",
+     "disconnection_reason": "user_hangup",
+     "start_timestamp": "2026-11-01T10:00:00+00:00",
+     "duration_ms": 30000
+    },
+    {
+     "call_id": "call_2",
+     "call_status": "error",
+     "disconnection_reason": "error_user_not_joined",
+     "start_timestamp": "2026-11-02T10:00:00+00:00",
+     "duration_ms": 0
+    },
+    {
+     "call_id": "call_3",
+     "call_status": "error",
+     "disconnection_reason": "error_user_not_joined",
+     "start_timestamp": "2026-11-03T10:00:00+00:00",
+     "duration_ms": 0
+    },
+    {
+     "call_id": "call_4",
+     "call_status": "ended",
+     "disconnection_reason": "agent_hangup",
+     "start_timestamp": "2026-11-04T10:00:00+00:00",
+     "duration_ms": 30000
+    }
+   ],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "voice-agents/00000000-0000-4000-8000-000000000002": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "agent_id": "agent_02",
+    "agent_name": "After hours",
+    "is_published": false,
+    "agent_role": null,
+    "phone_numbers": {
+     "inbound": [],
+     "outbound": []
+    },
+    "conversation_flow_config": {
+     "start_node_id": "n1",
+     "start_speaker": "agent",
+     "global_prompt": "You answer for Example Plumbing. [Your business hours here]",
+     "knowledge_base_ids": [],
+     "nodes": [
+      {
+       "id": "n1",
+       "name": "Greeting",
+       "type": "conversation",
+       "instruction": {
+        "text": "Thanks for calling Example Plumbing, how can I help?"
+       }
+      }
+     ]
+    },
+    "voicemail_option": {
+     "action": {
+      "type": "static_text",
+      "text": "Hi, you have reached Example Plumbing, leave a message."
+     }
+    }
+   }
+  },
+  "voice-agents/00000000-0000-4000-8000-000000000002/outbound-config": {
+   "data": []
+  },
+  "voice-agents/00000000-0000-4000-8000-000000000002/calls": {
+   "data": [],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "voice-agents/00000000-0000-4000-8000-000000000003": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000003",
+    "agent_id": "agent_03",
+    "agent_name": "Booking agent",
+    "is_published": true,
+    "agent_role": null,
+    "phone_numbers": {
+     "inbound": [],
+     "outbound": []
+    },
+    "conversation_flow_config": {
+     "start_node_id": "n1",
+     "start_speaker": "agent",
+     "global_prompt": "You are a helpful assistant for Example Plumbing.",
+     "knowledge_base_ids": [],
+     "nodes": [
+      {
+       "id": "n1",
+       "name": "Greeting",
+       "type": "conversation",
+       "instruction": {
+        "text": "Thanks for calling Example Plumbing, how can I help?"
+       }
+      }
+     ]
+    },
+    "voicemail_option": {
+     "action": {
+      "type": "static_text",
+      "text": "Hi, you have reached Example Plumbing, leave a message."
+     }
+    }
+   }
+  },
+  "voice-agents/00000000-0000-4000-8000-000000000003/outbound-config": {
+   "data": []
+  },
+  "voice-agents/00000000-0000-4000-8000-000000000003/calls": {
+   "data": [],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "voice-agents/00000000-0000-4000-8000-000000000004": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000004",
+    "agent_id": "agent_04",
+    "agent_name": "Forwarder",
+    "is_published": true,
+    "agent_role": null,
+    "phone_numbers": {
+     "inbound": [],
+     "outbound": []
+    },
+    "conversation_flow_config": {
+     "start_node_id": "n1",
+     "start_speaker": "agent",
+     "global_prompt": "You are a silent call forwarder. Transfer the call at once.",
+     "knowledge_base_ids": [],
+     "nodes": [
+      {
+       "id": "n1",
+       "name": "Greeting",
+       "type": "conversation",
+       "instruction": {
+        "text": "Connecting you now."
+       }
+      }
+     ]
+    },
+    "voicemail_option": {
+     "action": {
+      "type": "static_text",
+      "text": "Hi, you have reached Example Plumbing, leave a message."
+     }
+    }
+   }
+  },
+  "voice-agents/00000000-0000-4000-8000-000000000004/outbound-config": {
+   "data": []
+  },
+  "voice-agents/00000000-0000-4000-8000-000000000004/calls": {
+   "data": [],
+   "pagination": {
+    "has_more": false
+   }
+  }
+ }
+}

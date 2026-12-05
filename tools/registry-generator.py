@@ -23,6 +23,14 @@ Design rules this module upholds:
   running the generator twice produces byte-identical output (and a clean git
   diff). ``status`` defaults to ``"active"`` when a manifest omits it.
 
+- **Default set and extras pack, one registry.** Skills in ``skills/`` are the
+  default install; skills in ``extras/skills/`` are the optional extras pack.
+  Both are listed, so the registry stays the one record of what exists (an
+  owner may already have an extra installed, and onboarding may offer one).
+  An extras entry carries ``"pack": "extras"``; a default entry carries no
+  ``pack`` key at all, so default entries read exactly as before. If a name is
+  in both folders, the default copy wins and a warning is printed.
+
 - **registry.json is DATA, not kernel code.** It lives under ``kernel/`` for
   the runtime to find via ``plugin_root()``, but the vendor-neutral-kernel gate
   (tools/check-kernel-clean.py) only scans ``*.py``, so manifest values such as
@@ -100,10 +108,15 @@ def _entry_from_manifest(meta: dict[str, Any]) -> dict[str, Any]:
     return entry
 
 
-def generate_registry(skills_dir: Path | str) -> dict[str, dict[str, Any]]:
+def generate_registry(
+    skills_dir: Path | str,
+    extras_skills_dir: Path | str | None = None,
+) -> dict[str, dict[str, Any]]:
     """Build the registry mapping ``skill_folder_name -> manifest entry``.
 
-    Walks ``<skills_dir>/*/SKILL.md``. For each skill:
+    Walks ``<skills_dir>/*/SKILL.md`` and then, when given,
+    ``<extras_skills_dir>/*/SKILL.md`` (entries from there are marked
+    ``"pack": "extras"``). For each skill:
       - parse the frontmatter with the shared parser;
       - if it declares no manifest keys → skip silently (manifest-free skill);
       - else validate; if invalid → skip with a stderr warning;
@@ -114,12 +127,26 @@ def generate_registry(skills_dir: Path | str) -> dict[str, dict[str, Any]]:
     bad manifest never raises — the worst case is a skipped skill and a warning.
     The returned dict is insertion-ordered by sorted skill name.
     """
-    skills_dir = Path(skills_dir)
     registry: dict[str, dict[str, Any]] = {}
+    for pack_dir, pack in ((skills_dir, None), (extras_skills_dir, "extras")):
+        if pack_dir is None or not Path(pack_dir).is_dir():
+            continue
+        for name, entry in _scan(Path(pack_dir)):
+            if name in registry:
+                print(f"[registry] skip {name} in {pack_dir}: already listed from "
+                      "the default skills folder", file=sys.stderr)
+                continue
+            if pack:
+                entry["pack"] = pack
+            registry[name] = entry
 
-    if not skills_dir.is_dir():
-        return registry
+    # Deterministic key order (sorted by skill name).
+    return {name: registry[name] for name in sorted(registry)}
 
+
+def _scan(skills_dir: Path) -> list[tuple[str, dict[str, Any]]]:
+    """(name, entry) for every valid manifest under ``<skills_dir>/*/SKILL.md``."""
+    found: list[tuple[str, dict[str, Any]]] = []
     for skill_md in sorted(skills_dir.glob("*/SKILL.md")):
         name = skill_md.parent.name
         try:
@@ -151,10 +178,9 @@ def generate_registry(skills_dir: Path | str) -> dict[str, dict[str, Any]]:
             )
             continue
 
-        registry[name] = _entry_from_manifest(meta)
+        found.append((name, _entry_from_manifest(meta)))
 
-    # Deterministic key order (sorted by skill name).
-    return {name: registry[name] for name in sorted(registry)}
+    return found
 
 
 def serialize_registry(registry: dict[str, Any]) -> str:
@@ -203,6 +229,12 @@ def _default_skills_dir() -> Path:
         return _TOOLS_DIR.parent / "skills"
 
 
+def _extras_for(skills_dir: Path) -> Path:
+    """The extras skills folder that sits beside a skills folder:
+    ``<repo>/skills`` -> ``<repo>/extras/skills``."""
+    return skills_dir.parent / "extras" / "skills"
+
+
 def _default_out_path() -> Path:
     """kernel/registry.json under the resolved repo root."""
     return _default_skills_dir().parent / "kernel" / "registry.json"
@@ -216,6 +248,12 @@ def main(argv: list[str] | None = None) -> int:
         "--skills-dir",
         default=None,
         help="Directory containing skill folders (default: <repo>/skills).",
+    )
+    parser.add_argument(
+        "--extras-dir",
+        default=None,
+        help="Directory containing the optional extras skill folders "
+        "(default: <repo>/extras/skills, beside --skills-dir).",
     )
     parser.add_argument(
         "--out",
@@ -233,7 +271,9 @@ def main(argv: list[str] | None = None) -> int:
     skills_dir = Path(args.skills_dir) if args.skills_dir else _default_skills_dir()
     out_path = Path(args.out) if args.out else _default_out_path()
 
-    registry = generate_registry(skills_dir)
+    extras_dir = Path(args.extras_dir) if args.extras_dir else _extras_for(skills_dir)
+
+    registry = generate_registry(skills_dir, extras_dir)
     text = serialize_registry(registry)
 
     if args.check:
@@ -275,12 +315,16 @@ def main(argv: list[str] | None = None) -> int:
     out_path.write_text(text, encoding="utf-8")
 
     # How many skills did we look at vs include? Skipped = scanned - included.
-    scanned = sum(1 for _ in Path(skills_dir).glob("*/SKILL.md")) \
-        if Path(skills_dir).is_dir() else 0
+    scanned = sum(
+        sum(1 for _ in d.glob("*/SKILL.md")) if d.is_dir() else 0
+        for d in (Path(skills_dir), extras_dir)
+    )
     included = len(registry)
     skipped = scanned - included
+    extras = sum(1 for e in registry.values() if e.get("pack") == "extras")
     print(
-        f"[registry] wrote {out_path} — {included} included, {skipped} skipped",
+        f"[registry] wrote {out_path}: {included} included "
+        f"({included - extras} default, {extras} extras), {skipped} skipped",
         file=sys.stderr,
     )
     return 0

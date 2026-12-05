@@ -175,8 +175,8 @@ Two notes at the bottom of your output:
    Soft language is better than hard branching.
 
 End with: *"Edits welcome on any of these. When you give the green
-light, I'll run `wire-nurture-sequence` to push them into the auto
-queue via MCP."*
+light, I'll save them as a sequence file and run `wire-nurture-sequence`
+to put them live, switched off until you turn the sequence on."*
 
 ## Hard rules
 

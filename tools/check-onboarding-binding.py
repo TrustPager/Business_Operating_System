@@ -444,13 +444,20 @@ def _check_region_honesty(registry: dict[str, Any], refs: Iterable[Reference]
 
 
 def _check_no_coupling(registry: dict[str, Any], skills_dir: Path) -> list[str]:
-    """C — no credential:none skill body carries a TrustPager coupling token."""
+    """C: no credential:none skill body carries a TrustPager coupling token.
+
+    Covers the optional extras pack too: a skill not found in ``skills_dir`` is
+    looked up in the ``extras/skills`` folder beside it.
+    """
     failures: list[str] = []
+    extras_dir = skills_dir.parent / "extras" / "skills"
     for app_id in sorted(registry):
         entry = registry[app_id]
         if entry.get("requires_credential") != "none":
             continue
         skill_md = skills_dir / app_id / "SKILL.md"
+        if not skill_md.is_file():
+            skill_md = extras_dir / app_id / "SKILL.md"
         if not skill_md.is_file():
             continue
         body = _split_body(skill_md.read_text(encoding="utf-8"))

@@ -122,9 +122,9 @@ class TestVendorSurfacesCarryTheOwnersBrand(unittest.TestCase):
     """A surface an owner's own brand fills must not ship someone else's."""
 
     def test_owner_brand_surfaces_are_scanned(self):
-        for rel in ["studio/thumbnails/src/templates/heroes/Hero.jsx",
-                    "studio/social/src/templates/index.js",
-                    "studio/social/src/data/samples.json"]:
+        for rel in ["extras/studio/thumbnails/src/templates/heroes/Hero.jsx",
+                    "extras/studio/social/src/templates/index.js",
+                    "extras/studio/social/src/data/samples.json"]:
             with self.subTest(rel=rel):
                 self.assertTrue(_mod._is_vendor_surface(rel))
 
@@ -132,7 +132,7 @@ class TestVendorSurfacesCarryTheOwnersBrand(unittest.TestCase):
         """Naming the connected platform where it IS the platform is legitimate."""
         for rel in ["drivers/trustpager/README.md", "tools/trustpager_api.py",
                     "skills/design-nurture-sequence/SKILL.md",
-                    "knowledge/connectors.md", "studio/social/scripts/publish.js"]:
+                    "knowledge/connectors.md", "extras/studio/social/scripts/publish.js"]:
             with self.subTest(rel=rel):
                 self.assertFalse(_mod._is_vendor_surface(rel))
 

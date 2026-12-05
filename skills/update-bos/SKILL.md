@@ -59,6 +59,22 @@ setup is idempotent and safe to run every time. It refreshes the BOS skills and
 commands in `~/.claude/`, and never touches their key or any skill they added
 themselves.
 
+**The optional extras pack.** The default install is the set that runs a
+business on TrustPager. Video, social content, ads and general coaching skills
+live in an optional extras pack (`extras/skills/` in the BOS folder). An update
+never removes anything they already have: every extra they installed before,
+including skills that used to be part of the default set before the pack
+existed, keeps updating with the rest. If they ask for an extra, add it the same
+way, from the BOS folder:
+
+```bash
+python tools/setup.py --skip-deps --extra <name>     # one extra
+python tools/setup.py --skip-deps --with-extras      # the whole pack
+```
+
+Both choices are remembered, so later updates keep them. List what the pack
+holds with `python ~/.claude/bos-run.py --extras`.
+
 ## Step 4: Move an old-style Meta Ads connection home
 
 Earlier versions of BOS connected Meta Ads at user scope, which loads the ad
@@ -102,6 +118,8 @@ connection too (both load at startup, not mid-session).
 
 - **Never hand them a raw git or pip command to run themselves.** You run it,
   with permission, and report back.
+- **Never remove a skill they already have.** Setup only adds and refreshes;
+  an extra they had before an update is still there after it.
 - **Never let their brand or their own added skills get overwritten.** Their brand
   files are untracked by design; protect any other local change with stash.
 - **Never claim it updated if git said already up to date.**

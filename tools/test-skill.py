@@ -51,12 +51,14 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
-    parser.add_argument("skill_name", help="Name of the skill under skills/ (e.g. sweep-my-day)")
+    parser.add_argument("skill_name", help="Name of the skill under skills/ or extras/skills/ "
+                        "(e.g. sweep-my-day)")
     parser.add_argument("--fixture", default=None,
                         help="Path to fixture JSON (default: skills/<name>/test-fixture.json)")
     args = parser.parse_args()
 
-    skill_dir = REPO_ROOT / "skills" / args.skill_name
+    from skill_paths import find_skill_dir
+    skill_dir = find_skill_dir(args.skill_name, REPO_ROOT) or (REPO_ROOT / "skills" / args.skill_name)
     fetch_py = skill_dir / "fetch.py"
     if not fetch_py.exists():
         print(f"ERROR: no fetch.py for skill '{args.skill_name}' at {fetch_py}",

@@ -1,4 +1,4 @@
-"""Tests for tools/channel_breakdown.py -- the breakout engine.
+"""Tests for extras/tools/channel_breakdown.py -- the breakout engine.
 
 Offline, deterministic, no network, no CRM key. Mirrors the tools-import pattern
 used by test_finance_calc.py (sys.path.insert + bare import; there is no
@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-TOOLS = REPO / "tools"
+TOOLS = REPO / "extras" / "tools"  # the tool ships in the optional extras pack
 sys.path.insert(0, str(TOOLS))
 
 import channel_breakdown  # noqa: E402

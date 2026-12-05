@@ -31,7 +31,7 @@ Claude scrapes your site, picks up your colours, finds your logo, writes `brand.
 2. Replace `logo.png` with yours (ideally a wide wordmark; 400-1200px wide; transparent PNG).
 3. Run the sync:
    ```bash
-   python tools/sync-brand.py
+   python extras/tools/sync-brand.py
    ```
    This copies `logo.png` + the favicon set into each studio's `public/` folder so dev servers serve them at `/logo.png`, `/favicon.ico`, etc.
 4. Restart any running studio dev servers.

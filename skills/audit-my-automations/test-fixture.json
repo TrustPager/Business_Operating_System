@@ -1,0 +1,516 @@
+{
+ "_doc": "Offline fixture for `python tools/test-skill.py audit-my-automations`. All data is made up. It holds seven automations: one that sends to a fixed address with none filled in, one whose trigger stage and signing template are gone, one that never ran, two identical twins, one with no steps, and one switched off. --days is wide so the fixed dates always sit inside the window.",
+ "args": [
+  "--days",
+  "36500"
+ ],
+ "catalog": {
+  "resources": [
+   {
+    "id": "automations",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/automations"
+     },
+     {
+      "method": "GET",
+      "path": "/automations/:automation_id"
+     },
+     {
+      "method": "GET",
+      "path": "/automations/errors"
+     },
+     {
+      "method": "GET",
+      "path": "/automations/:automation_id/runs"
+     }
+    ]
+   },
+   {
+    "id": "pipelines",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/pipelines"
+     },
+     {
+      "method": "GET",
+      "path": "/pipelines/:pipeline_id/stages"
+     }
+    ]
+   },
+   {
+    "id": "document-templates",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/document-templates"
+     },
+     {
+      "method": "GET",
+      "path": "/document-templates/:template_id"
+     }
+    ]
+   },
+   {
+    "id": "forms",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/forms/templates"
+     },
+     {
+      "method": "GET",
+      "path": "/forms/templates/:template_id"
+     }
+    ]
+   },
+   {
+    "id": "phone",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/phone/numbers"
+     },
+     {
+      "method": "GET",
+      "path": "/phone/numbers/:phone_number_id"
+     }
+    ]
+   }
+  ]
+ },
+ "responses": {
+  "automations": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "name": "Welcome email",
+     "enabled": true,
+     "trigger_type": "form_completed",
+     "stage_id": null,
+     "stage_ids": [],
+     "created_at": "2026-01-01T00:00:00+00:00",
+     "dedup_enabled": false,
+     "dedup_applies": true,
+     "max_executions_per_day": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000002",
+     "name": "Quote chase",
+     "enabled": true,
+     "trigger_type": "stage_changed",
+     "stage_id": "00000000-0000-4000-8000-000000000102",
+     "stage_ids": [],
+     "created_at": "2026-01-01T00:00:00+00:00",
+     "dedup_enabled": false,
+     "dedup_applies": false,
+     "max_executions_per_day": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000003",
+     "name": "Never ran",
+     "enabled": true,
+     "trigger_type": "deal_created",
+     "stage_id": null,
+     "stage_ids": [],
+     "created_at": "2026-01-01T00:00:00+00:00",
+     "dedup_enabled": false,
+     "dedup_applies": false,
+     "max_executions_per_day": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "name": "Twin one",
+     "enabled": true,
+     "trigger_type": "webhook_received",
+     "stage_id": null,
+     "stage_ids": [],
+     "created_at": "2026-01-01T00:00:00+00:00",
+     "dedup_enabled": false,
+     "dedup_applies": false,
+     "max_executions_per_day": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000005",
+     "name": "Twin two",
+     "enabled": true,
+     "trigger_type": "webhook_received",
+     "stage_id": null,
+     "stage_ids": [],
+     "created_at": "2026-01-01T00:00:00+00:00",
+     "dedup_enabled": false,
+     "dedup_applies": false,
+     "max_executions_per_day": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000006",
+     "name": "Empty shell",
+     "enabled": true,
+     "trigger_type": "deal_won",
+     "stage_id": null,
+     "stage_ids": [],
+     "created_at": "2026-01-01T00:00:00+00:00",
+     "dedup_enabled": false,
+     "dedup_applies": false,
+     "max_executions_per_day": null
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000007",
+     "name": "Old and off",
+     "enabled": false,
+     "trigger_type": "manual",
+     "stage_id": null,
+     "stage_ids": [],
+     "created_at": "2026-01-01T00:00:00+00:00",
+     "dedup_enabled": false,
+     "dedup_applies": false,
+     "max_executions_per_day": null
+    }
+   ],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "automations/errors": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000700",
+     "created_at": "2026-11-02T00:00:00+00:00",
+     "kind": "setup",
+     "explanation": "This step has no email address to send to.",
+     "fix": {
+      "label": "Fix the recipient",
+      "path": "/auto/automations/00000000-0000-4000-8000-000000000001"
+     },
+     "automation_name": "Welcome email",
+     "automation_id": "00000000-0000-4000-8000-000000000001",
+     "step": "Send a branded email",
+     "action_type": "send_custom_email",
+     "detail": "No recipient"
+    }
+   ]
+  },
+  "pipelines": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000100",
+     "name": "Sales"
+    }
+   ],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "pipelines/00000000-0000-4000-8000-000000000100/stages": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000101",
+     "name": "Quoted"
+    }
+   ]
+  },
+  "document-templates": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000300",
+     "name": "Quote"
+    }
+   ],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "forms/templates": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000200",
+     "name": "Enquiry"
+    }
+   ],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "phone/numbers": {
+   "data": [],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "automations/00000000-0000-4000-8000-000000000001": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Welcome email",
+    "enabled": true,
+    "trigger_type": "form_completed",
+    "stage_id": null,
+    "stage_ids": [],
+    "created_at": "2026-01-01T00:00:00+00:00",
+    "dedup_enabled": false,
+    "dedup_applies": true,
+    "max_executions_per_day": null,
+    "automations_triggers": [
+     {
+      "id": "00000000-0000-4000-8000-000000000950",
+      "trigger_type": "form_completed",
+      "source_type": "form_template",
+      "source_id": "00000000-0000-4000-8000-000000000200"
+     }
+    ],
+    "automations_actions": [
+     {
+      "id": "00000000-0000-4000-8000-000000000900",
+      "action_type": "send_custom_email",
+      "sequence": 100,
+      "config": {
+       "customMessage": "Welcome",
+       "recipient_target": "custom"
+      }
+     }
+    ]
+   }
+  },
+  "automations/00000000-0000-4000-8000-000000000001/runs": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000801",
+     "status": "completed",
+     "triggered_by_type": "form",
+     "started_at": "2026-11-01T10:00:00+00:00",
+     "trigger_data": {}
+    }
+   ],
+   "pagination": {
+    "has_more": false,
+    "total": 1
+   }
+  },
+  "automations/00000000-0000-4000-8000-000000000002": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "name": "Quote chase",
+    "enabled": true,
+    "trigger_type": "stage_changed",
+    "stage_id": "00000000-0000-4000-8000-000000000102",
+    "stage_ids": [],
+    "created_at": "2026-01-01T00:00:00+00:00",
+    "dedup_enabled": false,
+    "dedup_applies": false,
+    "max_executions_per_day": null,
+    "automations_triggers": [],
+    "automations_actions": [
+     {
+      "id": "00000000-0000-4000-8000-000000000901",
+      "action_type": "move_deal",
+      "sequence": 100,
+      "config": {
+       "pipeline_id": "00000000-0000-4000-8000-000000000100",
+       "stage_id": "00000000-0000-4000-8000-000000000101"
+      }
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000000902",
+      "action_type": "send_for_signing",
+      "sequence": 200,
+      "config": {
+       "template_id": "00000000-0000-4000-8000-000000000301"
+      }
+     }
+    ]
+   }
+  },
+  "automations/00000000-0000-4000-8000-000000000002/runs": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000810",
+     "status": "skipped",
+     "triggered_by_type": "form",
+     "started_at": "2026-11-01T10:00:00+00:00",
+     "trigger_data": {}
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000811",
+     "status": "skipped",
+     "triggered_by_type": "form",
+     "started_at": "2026-11-01T10:00:00+00:00",
+     "trigger_data": {}
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000812",
+     "status": "skipped",
+     "triggered_by_type": "form",
+     "started_at": "2026-11-01T10:00:00+00:00",
+     "trigger_data": {}
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000813",
+     "status": "skipped",
+     "triggered_by_type": "form",
+     "started_at": "2026-11-01T10:00:00+00:00",
+     "trigger_data": {}
+    }
+   ],
+   "pagination": {
+    "has_more": false,
+    "total": 4
+   }
+  },
+  "automations/00000000-0000-4000-8000-000000000003": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "Never ran",
+    "enabled": true,
+    "trigger_type": "deal_created",
+    "stage_id": null,
+    "stage_ids": [],
+    "created_at": "2026-01-01T00:00:00+00:00",
+    "dedup_enabled": false,
+    "dedup_applies": false,
+    "max_executions_per_day": null,
+    "automations_triggers": [],
+    "automations_actions": [
+     {
+      "id": "00000000-0000-4000-8000-000000000900",
+      "action_type": "send_custom_email",
+      "sequence": 100,
+      "config": {
+       "customMessage": "Hi {{contact.first_name}}",
+       "subject": "Hello",
+       "recipient_target": "contact"
+      }
+     }
+    ]
+   }
+  },
+  "automations/00000000-0000-4000-8000-000000000003/runs": {
+   "data": [],
+   "pagination": {
+    "has_more": false,
+    "total": 0
+   }
+  },
+  "automations/00000000-0000-4000-8000-000000000004": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000004",
+    "name": "Twin one",
+    "enabled": true,
+    "trigger_type": "webhook_received",
+    "stage_id": null,
+    "stage_ids": [],
+    "created_at": "2026-01-01T00:00:00+00:00",
+    "dedup_enabled": false,
+    "dedup_applies": false,
+    "max_executions_per_day": null,
+    "automations_triggers": [
+     {
+      "id": "00000000-0000-4000-8000-000000000951",
+      "trigger_type": "webhook_received",
+      "source_type": "webhook",
+      "source_id": "00000000-0000-4000-8000-000000000500"
+     }
+    ],
+    "automations_actions": [
+     {
+      "id": "00000000-0000-4000-8000-000000000900",
+      "action_type": "send_custom_email",
+      "sequence": 100,
+      "config": {
+       "customMessage": "Hi {{contact.first_name}}",
+       "subject": "Hello",
+       "recipient_target": "contact"
+      }
+     }
+    ]
+   }
+  },
+  "automations/00000000-0000-4000-8000-000000000004/runs": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000820",
+     "status": "completed",
+     "triggered_by_type": "form",
+     "started_at": "2026-11-01T10:00:00+00:00",
+     "trigger_data": {}
+    }
+   ],
+   "pagination": {
+    "has_more": false,
+    "total": 1
+   }
+  },
+  "automations/00000000-0000-4000-8000-000000000005": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000005",
+    "name": "Twin two",
+    "enabled": true,
+    "trigger_type": "webhook_received",
+    "stage_id": null,
+    "stage_ids": [],
+    "created_at": "2026-01-01T00:00:00+00:00",
+    "dedup_enabled": false,
+    "dedup_applies": false,
+    "max_executions_per_day": null,
+    "automations_triggers": [
+     {
+      "id": "00000000-0000-4000-8000-000000000951",
+      "trigger_type": "webhook_received",
+      "source_type": "webhook",
+      "source_id": "00000000-0000-4000-8000-000000000500"
+     }
+    ],
+    "automations_actions": [
+     {
+      "id": "00000000-0000-4000-8000-000000000900",
+      "action_type": "send_custom_email",
+      "sequence": 100,
+      "config": {
+       "customMessage": "Hi {{contact.first_name}}",
+       "subject": "Hello",
+       "recipient_target": "contact"
+      }
+     }
+    ]
+   }
+  },
+  "automations/00000000-0000-4000-8000-000000000005/runs": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000821",
+     "status": "completed",
+     "triggered_by_type": "form",
+     "started_at": "2026-11-01T10:00:00+00:00",
+     "trigger_data": {}
+    }
+   ],
+   "pagination": {
+    "has_more": false,
+    "total": 1
+   }
+  },
+  "automations/00000000-0000-4000-8000-000000000006": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000006",
+    "name": "Empty shell",
+    "enabled": true,
+    "trigger_type": "deal_won",
+    "stage_id": null,
+    "stage_ids": [],
+    "created_at": "2026-01-01T00:00:00+00:00",
+    "dedup_enabled": false,
+    "dedup_applies": false,
+    "max_executions_per_day": null,
+    "automations_triggers": [],
+    "automations_actions": []
+   }
+  },
+  "automations/00000000-0000-4000-8000-000000000006/runs": {
+   "data": [],
+   "pagination": {
+    "has_more": false,
+    "total": 0
+   }
+  }
+ }
+}

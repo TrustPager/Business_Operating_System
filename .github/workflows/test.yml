@@ -57,14 +57,14 @@ jobs:
       - name: Lint every skill
         run: |
           set -e
-          for d in skills/*/; do
+          for d in skills/*/ extras/skills/*/; do
             python tools/lint-skill.py "$d"
           done
 
       - name: Offline fixture tests (no key, no network)
         run: |
           set -e
-          for d in skills/*/; do
+          for d in skills/*/ extras/skills/*/; do
             name="$(basename "$d")"
             # test-fixture.json alone isn't enough: some keyless skills (e.g.
             # script-my-video) use that filename for their own schema-only

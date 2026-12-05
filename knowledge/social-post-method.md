@@ -1,13 +1,13 @@
 # Social Post Method
 
 The canonical knowledge for designing branded social posts using the bundled
-studio at `studio/social/`. This is the operator-facing summary; the full
+studio at `extras/studio/social/`. This is the operator-facing summary; the full
 rules live inline in the studio's source (deliberately co-located with the
 code so corrections don't drift):
 
-- [`studio/social/CLAUDE.md`](../studio/social/CLAUDE.md)
+- [`extras/studio/social/CLAUDE.md`](../studio/social/CLAUDE.md)
   — post anatomy, the four formats, the questions to ask, samples.json fields
-- [`studio/social/src/templates/SocialPost.jsx`](../studio/social/src/templates/SocialPost.jsx)
+- [`extras/studio/social/src/templates/SocialPost.jsx`](../studio/social/src/templates/SocialPost.jsx)
   (JSDoc header) — canonical layout, the `FORMATS` scale table, full data shape
 
 When in doubt, the inline rules win. This file is the executive summary.

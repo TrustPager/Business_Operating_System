@@ -42,7 +42,7 @@ ALLOWED_PREFIXES = (
     # Internal architecture records: design docs, plans, and dogfood write-ups are
     # ABOUT the sources they synthesise, so naming one is the record doing its job.
     # Nothing here is read to an owner; the shipped surfaces (knowledge/, skills/,
-    # studio/, templates/) are what this gate protects.
+    # extras/, templates/) are what this gate protects.
     "docs/architecture/",
     "tests/test_doctrine_voice.py",
 )
@@ -118,10 +118,10 @@ COINED_TERMS: list[tuple[str, re.Pattern[str], str]] = [
 # upload to an owner's connected workspace all name it legitimately, and are NOT
 # scanned here.
 VENDOR_SURFACE_PREFIXES = (
-    "studio/thumbnails/src/",
-    "studio/social/src/templates/",
-    "studio/social/src/data/",
-    "studio/cta/src/templates/",
+    "extras/studio/thumbnails/src/",
+    "extras/studio/social/src/templates/",
+    "extras/studio/social/src/data/",
+    "extras/studio/cta/src/templates/",
 )
 
 # There are no exceptions, and that is the point. The two this gate briefly carved

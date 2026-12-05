@@ -1,0 +1,254 @@
+{
+ "_doc": "Fixture for turn-quote-into-job (show only, new opportunity). Line 3 is not in the catalogue and gets a did-you-mean; work orders group by trade. Made-up data only.",
+ "args": [
+  "--lines-json",
+  "[{\"product\": \"Basin mixer\", \"quantity\": 1, \"unit_price\": 170, \"trade\": \"Plumbing\", \"stage\": \"Rough-in\"}, {\"product\": \"Labour hour\", \"quantity\": 8, \"trade\": \"Plumbing\", \"stage\": \"Rough-in\"}, {\"product\": \"Wall tiles m2\", \"quantity\": 12, \"unit_price\": 55, \"trade\": \"Tiling\", \"stage\": \"Finish\"}, {\"sku\": \"LAB\", \"quantity\": 2, \"description\": \"Grout and seal\", \"trade\": \"Tiling\", \"stage\": \"Finish\"}]",
+  "--name",
+  "Example bathroom",
+  "--contact",
+  "jo@example.com"
+ ],
+ "catalog": {
+  "resources": [
+   {
+    "id": "opportunities",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/opportunities"
+     },
+     {
+      "method": "POST",
+      "path": "/opportunities"
+     },
+     {
+      "method": "GET",
+      "path": "/opportunities/:opportunity_id"
+     },
+     {
+      "method": "PATCH",
+      "path": "/opportunities/:opportunity_id"
+     },
+     {
+      "method": "POST",
+      "path": "/opportunities/:opportunity_id/products"
+     },
+     {
+      "method": "GET",
+      "path": "/opportunities/:opportunity_id/products"
+     },
+     {
+      "method": "GET",
+      "path": "/opportunities/:opportunity_id/proposal"
+     }
+    ]
+   },
+   {
+    "id": "products",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/products"
+     },
+     {
+      "method": "POST",
+      "path": "/products"
+     }
+    ]
+   },
+   {
+    "id": "contacts",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/contacts"
+     }
+    ]
+   },
+   {
+    "id": "pipelines",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/pipelines"
+     },
+     {
+      "method": "GET",
+      "path": "/pipelines/:pipeline_id/stages"
+     }
+    ]
+   },
+   {
+    "id": "work-orders",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/work-orders"
+     },
+     {
+      "method": "POST",
+      "path": "/work-orders"
+     }
+    ]
+   },
+   {
+    "id": "work-order-config",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/work-order-fields"
+     },
+     {
+      "method": "GET",
+      "path": "/work-order-statuses"
+     },
+     {
+      "method": "GET",
+      "path": "/work-order-templates"
+     }
+    ]
+   }
+  ]
+ },
+ "responses": {
+  "products": {
+   "data": [
+    {
+     "id": "p-1",
+     "name": "Basin mixer",
+     "sku": "BM-1",
+     "price": 180,
+     "is_active": true
+    },
+    {
+     "id": "p-2",
+     "name": "Labour hour",
+     "sku": "LAB",
+     "price": 95,
+     "is_active": true
+    },
+    {
+     "id": "p-3",
+     "name": "Wall tiles (per m2)",
+     "sku": "TL-1",
+     "price": 60,
+     "is_active": true
+    }
+   ],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 3
+   }
+  },
+  "contacts": {
+   "data": [
+    {
+     "id": "c-1",
+     "first_name": "Jo",
+     "last_name": "Example",
+     "email": "jo@example.com",
+     "phone": "+61491570006"
+    }
+   ],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 1
+   }
+  },
+  "pipelines": {
+   "data": [
+    {
+     "id": "pl-1",
+     "name": "Sales",
+     "is_default": true,
+     "is_active": true
+    }
+   ],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 1
+   }
+  },
+  "pipelines/pl-1/stages": {
+   "data": [
+    {
+     "id": "st-1",
+     "name": "New enquiry",
+     "position": 0,
+     "is_won_stage": false,
+     "is_lost_stage": false
+    },
+    {
+     "id": "st-2",
+     "name": "Quote sent",
+     "position": 1,
+     "is_won_stage": false,
+     "is_lost_stage": false
+    }
+   ]
+  },
+  "opportunities": {
+   "data": [],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 0
+   }
+  },
+  "work-order-fields": {
+   "data": [
+    {
+     "id": "f-1",
+     "slug": "deliverable",
+     "label": "Deliverable",
+     "type": "text",
+     "required": true,
+     "is_title": true
+    },
+    {
+     "id": "f-2",
+     "slug": "scope",
+     "label": "Scope",
+     "type": "textarea",
+     "required": false,
+     "is_title": false
+    }
+   ]
+  },
+  "work-order-statuses": {
+   "data": [
+    {
+     "id": "ws-1",
+     "label": "Pending",
+     "position": 0,
+     "is_closed": false
+    },
+    {
+     "id": "ws-2",
+     "label": "Complete",
+     "position": 2,
+     "is_closed": true
+    }
+   ]
+  },
+  "work-order-templates": {
+   "data": []
+  },
+  "work-orders": {
+   "data": [],
+   "pagination": {
+    "limit": 100,
+    "has_more": false,
+    "next_cursor": null,
+    "total": 0
+   }
+  }
+ }
+}

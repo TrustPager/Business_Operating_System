@@ -1,4 +1,4 @@
-"""HTTP transport — the vendor-neutral network seam for the BOS kernel.
+"""HTTP transport: the vendor-neutral network seam for the BOS kernel.
 
 This is the mechanism that issues an authenticated HTTP request and turns the
 result into either a parsed dict, an ApprovalPending (202 = queued for human
@@ -15,7 +15,8 @@ Design notes:
   - The actual network call goes through the module-level `_http` indirection
     so tests can monkeypatch kernel.runtime.transport._http without a socket
     (and backoff waits through `_sleep`, for the same reason).
-  - Retry/backoff lives here: 429 (honouring Retry-After) for any method; a
+  - Retry/backoff lives here: 429 (honouring Retry-After, with one stderr line
+    saying how long it waits) for any method; a
     5xx only for a read, or for a write the driver says never ran
     (DriverConfig.refused_before_running). Any other server error may have
     landed after the write did, so repeating it could do it twice.
@@ -34,6 +35,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 
 from kernel.runtime.errors import BOSError
+from kernel.runtime.helpers import log
 from kernel.runtime.offline import is_offline
 from kernel.runtime.redaction import register_secret_pattern
 
@@ -100,7 +102,7 @@ class ApprovalPending:
       - access .body for the full 202 response payload
 
     The str() form is human-readable. approval_url is supplied by the driver
-    config at request time — the kernel hardcodes no vendor URL.
+    config at request time; the kernel hardcodes no vendor URL.
     """
 
     approval_id: str
@@ -191,7 +193,7 @@ def request(cfg: DriverConfig, method: str, path: str,
     """
     if is_offline():
         raise BOSError(
-            f"BOS is in offline mode (BOS_OFFLINE is set) — refusing the {method} {path} "
+            f"BOS is in offline mode (BOS_OFFLINE is set): refusing the {method} {path} "
             f"network call.\nThis guard means tests and CI can never reach the live API or "
             f"read a real API key. Mock api_get/api_post with fixtures instead "
             f"(see tools/test-skill.py)."
@@ -237,11 +239,15 @@ def request(cfg: DriverConfig, method: str, path: str,
         detail_parsed = _parse_response_body(detail_raw)
         detail_str = (detail_raw or b"").decode("utf-8", errors="replace")[:500]
 
-        # 429 — rate limited. Retry honouring Retry-After.
+        # 429: rate limited. Retry honouring Retry-After.
         if e.code == 429 and _attempt < DEFAULT_RETRIES_ON_429:
             retry_after = e.headers.get("Retry-After") if hasattr(e, "headers") else None
-            wait = int(retry_after) if retry_after and retry_after.isdigit() else 2 ** _attempt
-            _sleep(min(wait, 30))
+            wait = min(int(retry_after) if retry_after and retry_after.isdigit() else 2 ** _attempt, 30)
+            # Say so on stderr, so a long run waiting on the limit never looks frozen.
+            log("api", f"Rate limited on {method} {path}: waiting {wait} second"
+                       f"{'' if wait == 1 else 's'} before trying again "
+                       f"(retry {_attempt + 1} of {DEFAULT_RETRIES_ON_429}).")
+            _sleep(wait)
             return request(cfg, method, path, params=params, body=body,
                            timeout=timeout, extra_headers=extra_headers,
                            _attempt=_attempt + 1)
@@ -304,7 +310,7 @@ def _format_http_error(cfg: DriverConfig, code: int, path: str, url: str,
     avail_str = f"\nValid options: {available}" if available else ""
 
     # Exact-code template first; then the "5xx" sentinel for any server-error
-    # code. Both are driver-supplied — the kernel hardcodes no vendor template.
+    # code. Both are driver-supplied: the kernel hardcodes no vendor template.
     template = cfg.error_map.get(code)
     if template is None and 500 <= code < 600:
         template = cfg.error_map.get("5xx")
@@ -315,11 +321,11 @@ def _format_http_error(cfg: DriverConfig, code: int, path: str, url: str,
                                    available=avail_str)
         except (KeyError, IndexError):
             # A template with an unexpected placeholder must not crash error
-            # reporting — fall back to the raw template text.
+            # reporting: fall back to the raw template text.
             base = template
         return base
 
-    # Generic kernel fallback — vendor-neutral. Reached when neither an
+    # Generic kernel fallback: vendor-neutral. Reached when neither an
     # exact-code template nor (for 5xx) the "5xx" sentinel is present in
     # cfg.error_map. 429 and 5xx land here by default with the generic
     # messages below; a driver MAY override either with its own richer message

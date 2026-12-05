@@ -1,0 +1,289 @@
+{
+ "_doc": "Offline fixture for `python tools/test-skill.py check-my-portals`. All data is made up. Four portals: one with nobody invited, a partner portal with no referrer and an invite nobody accepted, one with a deleted design, an empty tab, an empty section and an expired signed link, and one that is fine. The offline run cannot tell a deleted deal from a live one (every look-up answers yes), so only the checks that need no look-up show here.",
+ "args": [],
+ "catalog": {
+  "resources": [
+   {
+    "id": "portals",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/portals"
+     },
+     {
+      "method": "GET",
+      "path": "/portals/templates"
+     },
+     {
+      "method": "GET",
+      "path": "/portals/:portal_id"
+     },
+     {
+      "method": "GET",
+      "path": "/portals/:portal_id/members"
+     },
+     {
+      "method": "GET",
+      "path": "/portals/:portal_id/shares"
+     }
+    ]
+   },
+   {
+    "id": "opportunities",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/opportunities"
+     },
+     {
+      "method": "GET",
+      "path": "/opportunities/:opportunity_id"
+     }
+    ]
+   },
+   {
+    "id": "contacts",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/contacts"
+     },
+     {
+      "method": "GET",
+      "path": "/contacts/:contact_id"
+     }
+    ]
+   },
+   {
+    "id": "forms",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/forms/templates"
+     }
+    ]
+   },
+   {
+    "id": "scheduling",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/scheduling/event-types"
+     }
+    ]
+   }
+  ]
+ },
+ "responses": {
+  "portals": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000010",
+     "name": "Smith renovation",
+     "type": "client",
+     "status": "active",
+     "config": {
+      "templateId": "00000000-0000-4000-8000-000000000001",
+      "anchor": {
+       "type": "opportunity",
+       "id": "00000000-0000-4000-8000-000000000050",
+       "label": "Smith renovation"
+      },
+      "menus": [
+       {
+        "id": "home",
+        "label": "Home",
+        "icon": "Home",
+        "sidebar": []
+       }
+      ]
+     },
+     "created_at": "2026-01-01T00:00:00+00:00"
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000011",
+     "name": "Referral partner: Jones",
+     "type": "partner",
+     "status": "active",
+     "config": {
+      "templateId": "00000000-0000-4000-8000-000000000001",
+      "anchor": {
+       "type": "contact",
+       "id": "00000000-0000-4000-8000-000000000051",
+       "label": "Jones"
+      },
+      "referral": {
+       "enabled": true
+      },
+      "menus": [
+       {
+        "id": "home",
+        "label": "Home",
+        "icon": "Home",
+        "sidebar": []
+       }
+      ]
+     },
+     "created_at": "2026-01-01T00:00:00+00:00"
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000012",
+     "name": "Brown extension",
+     "type": "client",
+     "status": "active",
+     "config": {
+      "templateId": "00000000-0000-4000-8000-000000000002",
+      "anchor": {
+       "type": "opportunity",
+       "id": "00000000-0000-4000-8000-000000000052",
+       "label": "Brown extension"
+      },
+      "welcome": {
+       "headline": "Hi",
+       "body": "See https://files.example.com/doc.pdf?X-Amz-Signature=abc123&X-Amz-Expires=3600 for the plan"
+      },
+      "menus": [
+       {
+        "id": "home",
+        "label": "Home",
+        "icon": "Home",
+        "sidebar": []
+       },
+       {
+        "id": "docs",
+        "label": "Documents",
+        "icon": "FileText",
+        "sidebar": [
+         {
+          "type": "documents",
+          "label": "Documents"
+         }
+        ]
+       },
+       {
+        "id": "extras",
+        "label": "Extras",
+        "icon": "Star",
+        "sidebar": []
+       }
+      ]
+     },
+     "created_at": "2026-01-01T00:00:00+00:00"
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000013",
+     "name": "Green kitchen",
+     "type": "client",
+     "status": "active",
+     "config": {
+      "templateId": "00000000-0000-4000-8000-000000000001",
+      "anchor": {
+       "type": "opportunity",
+       "id": "00000000-0000-4000-8000-000000000053",
+       "label": "Green kitchen"
+      },
+      "menus": [
+       {
+        "id": "home",
+        "label": "Home",
+        "icon": "Home",
+        "sidebar": []
+       },
+       {
+        "id": "docs",
+        "label": "Documents",
+        "icon": "FileText",
+        "sidebar": [
+         {
+          "type": "documents",
+          "label": "Documents"
+         }
+        ]
+       }
+      ]
+     },
+     "created_at": "2026-01-01T00:00:00+00:00"
+    }
+   ],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "portals/templates": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "name": "Client Project Portal",
+     "type": "client",
+     "config": {
+      "menus": [
+       {
+        "id": "home",
+        "label": "Home",
+        "sidebar": []
+       }
+      ]
+     }
+    }
+   ],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "portals/00000000-0000-4000-8000-000000000010/members": {
+   "data": []
+  },
+  "portals/00000000-0000-4000-8000-000000000011/members": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000061",
+     "portal_id": "00000000-0000-4000-8000-000000000011",
+     "email": "client1@example.com",
+     "status": "pending",
+     "created_at": "2026-01-01T00:00:00+00:00"
+    }
+   ]
+  },
+  "portals/00000000-0000-4000-8000-000000000012/members": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000062",
+     "portal_id": "00000000-0000-4000-8000-000000000012",
+     "email": "client2@example.com",
+     "status": "active",
+     "created_at": "2026-11-01T00:00:00+00:00"
+    }
+   ]
+  },
+  "portals/00000000-0000-4000-8000-000000000013/members": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000063",
+     "portal_id": "00000000-0000-4000-8000-000000000013",
+     "email": "client3@example.com",
+     "status": "active",
+     "created_at": "2026-11-01T00:00:00+00:00"
+    }
+   ]
+  },
+  "portals/00000000-0000-4000-8000-000000000010/shares": {
+   "data": []
+  },
+  "portals/00000000-0000-4000-8000-000000000011/shares": {
+   "data": []
+  },
+  "portals/00000000-0000-4000-8000-000000000012/shares": {
+   "data": []
+  },
+  "portals/00000000-0000-4000-8000-000000000013/shares": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000070",
+     "portal_id": "00000000-0000-4000-8000-000000000013",
+     "resource_type": "document",
+     "resource_id": "00000000-0000-4000-8000-000000000071"
+    }
+   ]
+  }
+ }
+}

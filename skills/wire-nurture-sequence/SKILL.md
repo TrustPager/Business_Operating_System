@@ -1,260 +1,98 @@
 ---
 name: Wire Nurture Sequence
-description: Take an approved set of nurture-sequence drafts and push them into a live TrustPager auto queue — updating existing automation actions, adding new ones for stage-movers that are silent, and inserting new queue steps with the correct step_order shuffle.
+description: Build or update an automated email sequence (an Auto Sequence, once called an auto queue) from one plain sequence file. One script shows what would change, syncs the file into the workspace (creates missing steps, updates changed ones, never deletes unasked), sends a test of each email and checks that what is live matches the file.
 triggers:
   - wire the nurture sequence
-  - push the drafts into the auto queue
-  - deploy the nurture emails
-  - apply the nurture sequence
-  - write the sequence to TrustPager
+  - build a nurture sequence
+  - set up an email sequence
+  - push the drafts into the auto sequence
+  - sync the sequence file
+  - send me a test of each sequence email
+  - check the live sequence matches the file
 function_slot: comms
 requires_driver: trustpager
 requires_credential: mcp
 data_path: mcp_tools
-uses_tools:
-  - mcp__trustpager__update_automation_action
-  - mcp__trustpager__add_automation_action
-  - mcp__trustpager__create_automation
-  - mcp__trustpager__add_auto_queue_step
-  - mcp__trustpager__update_auto_queue_step
 status: active
 ---
 
 # Wire Nurture Sequence
 
-You're pushing approved nurture-sequence drafts into a live TrustPager
-auto queue. The drafts came from `design-nurture-sequence` (or were
-already approved another way). Your job is to wire them into TrustPager
-without breaking anything.
+The copy comes from `design-nurture-sequence` (or the person). This skill puts it
+live and keeps it in step. Run every step with
+`python ~/.claude/bos-run.py wire-nurture-sequence <step> ...`. Nothing changes
+without `--confirm`, and nobody is ever enrolled by it.
 
-The source of truth for the method is
-[`knowledge/marketing-strategy-method.md`](../../knowledge/marketing-strategy-method.md)
-— read its "Wiring the sequence into a TrustPager auto queue" section
-before starting.
+## Step 1: the sequence file
 
-## Hard prerequisites
-
-Before running ANY MCP write, you need:
-
-1. **The auto queue ID** + its current state (steps, step_orders,
-   delays, linked automation IDs). Run:
-   ```bash
-   python ~/.claude/bos-run.py tool dump-crm-bundle --resources auto_queues
-   ```
-   Then read `auto_queues.json` for the target queue.
-
-2. **For each step in the sequence**: the matching automation ID +
-   action ID, OR the confirmation that no action exists yet (then
-   you'll ADD instead of UPDATE).
-
-3. **The canonical email config to copy verbatim** for every action:
-   - `sender_mode: company`
-   - `email_config_id: <operator's mail config id>`
-   - `recipient_target: contact`
-   - `bcc: ["<operator's email>"]`
-   These come from an existing approved Day 0 / template email — DON'T
-   guess. Read one live action first to copy the exact shape.
-
-4. **Approved subject + body** for every step. Don't draft new copy in
-   this skill — that's `design-nurture-sequence`'s job. If the operator
-   asks you to write a body here, redirect.
-
-## Step 1 — Inventory the current state
-
-For each stage-mover automation in the queue, classify:
-
-- **UPDATE** — automation already has a `send_gmail_email` action that
-  needs to be rewritten. Use `update_automation_action`.
-- **ADD** — automation has no email action yet (silent). Use
-  `add_automation_action` to create a new one.
-- **CREATE** — there's a missing step entirely (e.g. Day 0 in a queue
-  that starts at Day 2). Use `create_automation` to build the automation,
-  then `add_auto_queue_step` to wire it into the queue.
-
-Present this inventory as a table:
-
-| Day | Auto queue step ID | Automation ID | Action ID | UPDATE / ADD / CREATE |
-|---|---|---|---|---|
-| 0 | (none yet) | (will create) | — | CREATE |
-| 2 | ... | ... | ... | UPDATE |
-| ... | | | | |
-
-Wait for the operator to confirm the inventory before any writes.
-
-## Step 2 — Fire the writes
-
-### Common settings template
-
-Every `send_gmail_email` config you write or update uses the same shape
-(only subject + body differ per step):
-
-```json
-{
-  "bcc": ["operator@example.com"],
-  "body": "<p>Hi {{contact.first_name}},</p>...",
-  "subject": "...",
-  "sender_mode": "company",
-  "email_config_id": "c3e8f7d4-...",
-  "recipient_target": "contact"
-}
-```
-
-### UPDATE existing actions
-
-```
-mcp__trustpager__update_automation_action(
-  automation_id, action_id, config={…above shape…}
-)
-```
-
-Can be fired in parallel — different action_ids don't conflict.
-
-### ADD new actions to silent stage-movers
-
-```
-mcp__trustpager__add_automation_action(
-  automation_id,
-  action_type="send_gmail_email",
-  sequence=1,
-  config={…above shape…}
-)
-```
-
-Can be fired in parallel.
-
-### CREATE a missing automation (e.g. inserting a Day 0)
-
-```
-mcp__trustpager__create_automation(
-  name="Day 0-2 Welcome",
-  description="Auto queue step 1 — Day 0 welcome email. Fires immediately on enrollment.",
-  trigger_type="manual",
-  enabled=true,
-  actions=[{
-    "action_type": "send_gmail_email",
-    "config": {…above shape…}
-  }]
-)
-```
-
-Then add it as a queue step (see below).
-
-### Adding the new step at position 1 — THE REVERSE-ORDER SHUFFLE
-
-This is the critical-correctness section. Read carefully.
-
-If the new step goes at the END (step_order = N+1 for a queue that
-currently has N steps), it's trivial — just call `add_auto_queue_step`.
-
-If the new step goes at the BEGINNING (step_order=1) or in the MIDDLE,
-existing step_orders need to bump up. Do this in REVERSE ORDER so no
-two steps ever share the same step_order during the operation:
-
-```
-For inserting at step_order=1 in a queue of N steps:
-  1. Update step at step_order=N → step_order=N+1
-  2. Update step at step_order=N-1 → step_order=N
-  3. ... continue down to ...
-  N. Update step at step_order=1 → step_order=2
-  N+1. ADD the new step with step_order=1
-```
-
-All `update_auto_queue_step` calls in the bump phase can be fired in
-parallel — they touch different rows. But the `add_auto_queue_step` for
-the new entry must wait until ALL bumps are confirmed.
-
-```
-mcp__trustpager__add_auto_queue_step(
-  queue_id,
-  automation_id=<new>,
-  step_order=1,
-  delay_days=0,   delay_hours=0,   delay_minutes=0,
-  description="Day 0 — Welcome email (fires immediately on enrollment)",
-  is_active=true
-)
-```
-
-### CRITICAL — `delay_days` is CUMULATIVE from enrolment (Day N), not "+N from the previous step"
-
-The platform schedules every step as `enrolment_time + delay_days` — so the
-value you store IS the absolute day number, not the gap since the last step.
-
-| Intended cadence | CORRECT `delay_days` per step | WRONG (collapses) |
-|---|---|---|
-| Day 0, 2, 4, 6, 8, 10, 12 | `0, 2, 4, 6, 8, 10, 12` | `0, 2, 2, 2, 2, 2, 2` |
-| Day 0, 7, 14, 21 | `0, 7, 14, 21` | `0, 7, 7, 7` |
-
-If you store the per-step gap (the WRONG column above), every step after the
-first resolves to the same fire time, and the contact gets the whole sequence
-in one burst. **Two steps with the same total delay now hard-block enrolment** —
-so a flat-delay queue silently stops enrolling anyone. Always store the running
-total. Worked non-zero example (the Day-4 step of a 2-day-cadence drip):
-
-```
-mcp__trustpager__add_auto_queue_step(
-  queue_id,
-  automation_id=<step_3_automation>,
-  step_order=3,
-  delay_days=4,   delay_hours=0,   delay_minutes=0,   # Day 4 = cumulative, NOT 2
-  description="Day 4 — Pipeline mastery",
-  is_active=true
-)
-```
-
-**Editing a delay does NOT reschedule already-enrolled contacts** — they keep
-the schedule snapshotted at their enrolment. To fix in-flight enrollees you must
-reschedule their `automation_timer_tasks` rows directly (or unenrol + re-enrol).
-
-## Step 3 — Verify
-
-After all writes:
+To change a live sequence, start from what is live:
 
 ```bash
-python ~/.claude/bos-run.py tool dump-crm-bundle --resources auto_queues
+python ~/.claude/bos-run.py wire-nurture-sequence list
+python ~/.claude/bos-run.py wire-nurture-sequence export "<sequence name or id>"
 ```
 
-Read the new `auto_queues.json` and confirm:
+`export` writes `sequence.json` plus one body file per email under
+`./trustpager-work/wire-nurture-sequence/<name>/` (`--out` to choose). For a new
+sequence, write the file yourself from the approved drafts:
 
-1. **All steps are in step_order sequence** (1, 2, 3, ..., N with no
-   gaps or duplicates).
-2. **Each step points at the correct automation.**
-3. **Each automation has exactly one `send_gmail_email` action with the
-   approved subject + body.**
+```json
+{"sequence": "New enquiry follow-up", "email_type": "marketing",
+ "steps": [
+   {"name": "Day 0 thanks", "day": 0, "subject": "Thanks for getting in touch", "body_file": "day-0.txt"},
+   {"name": "Day 2 still keen", "day": 2, "subject": "Still keen to talk?", "body_file": "day-2.txt"},
+   {"name": "Day 5 call them", "day": 5, "keep": true}]}
+```
 
-If any of these fail, REVERT before reporting success. The operator
-needs to trust the wiring.
+- `day` (plus optional `hours`, `minutes`) counts from enrolment: Day 0, 2, 4 is
+  0, 2, 4, never the gap. Each step must be later than the one before.
+- A body file is plain text (a blank line starts a paragraph) or HTML.
+- `"keep": true` is a step that is not an email (a call task, a text): only its
+  timing and place are managed. Step names are how live steps are matched, so keep them stable.
+- `email_type`: `marketing` (default: unsubscribe footer, honours opt-outs),
+  `branded`, or `gmail`. A new sequence can carry `"settings": {"respect_business_hours": true}`.
 
-## Step 4 — Report
+## Step 2: plan, lint, sync
 
-Present a clean summary table:
+```bash
+python ~/.claude/bos-run.py wire-nurture-sequence plan sequence.json
+python ~/.claude/bos-run.py tool lint-sequence --drafts <the lint-drafts.json path plan prints>
+python ~/.claude/bos-run.py wire-nurture-sequence sync sequence.json --confirm
+```
 
-| # | Day | `delay_days` (cumulative) | Automation | Email subject |
-|---|---|---|---|---|
-| 1 | 0 | 0 (immediate) | ... | ... |
-| 2 | 2 | 2 | ... | ... |
-| 3 | 4 | 4 | ... | ... |
-| ... | | | | |
+`plan` lists every step as SAME, CREATE or UPDATE (with what changes) and any EXTRA
+live step that is not in the file. Show it to the person and get a yes before
+`sync --confirm`. Fix lint fails first (`lint-nurture-sequence` explains them).
+Sync creates a missing sequence switched OFF, renumbers safely, then re-reads the
+workspace and says whether it now matches. Extra live steps are left alone; only
+`sync --confirm --prune` removes them, and only after the person agrees.
 
-The `delay_days` column must match the Day column exactly (cumulative), and must
-strictly increase down the table. If two rows share a `delay_days` value, STOP —
-the queue will burst / block on enrolment.
+## Step 3: test every email
 
-Plus a single line linking to the queue:
-`https://app.trustpager.com/auto/queues/<queue_id>`
+```bash
+python ~/.claude/bos-run.py wire-nurture-sequence test sequence.json --test-to <their address> --confirm
+```
 
-And a recommended next step:
-*"Hit Send Test Email on each automation to verify the sender alias
-and signature both work."*
+Sends one test copy of each email step (the live version; `--from-file` for the
+file's, `--step "<name>"` for one) to up to 5 of the person's own addresses. Merge
+fields such as `{{contact.first_name}}` show as written in a test.
 
-## Hard rules
+## Step 4: verify
 
-- **Read the live state first.** Never write based on an old snapshot.
-- **Reverse-order step_order shuffles.** Forward-order risks transient
-  step_order collisions.
-- **One email action per automation.** If an automation already has a
-  `send_gmail_email` action, UPDATE it — don't add a second one.
-- **Don't write new copy in this skill.** Drafts come from
-  `design-nurture-sequence`. If asked to write new copy, redirect.
-- **Verify after every batch of writes.** Trust but verify.
-- **If anything fails, REVERT.** A half-wired sequence is worse than
-  no sequence.
+```bash
+python ~/.claude/bos-run.py wire-nurture-sequence verify sequence.json
+```
+
+MATCHES, or DIFFERS with the steps that drifted (exit code 1). Run it after any edit
+in the app, and before telling the person it is done.
+
+## Rules
+
+- Never write new copy here: that is `design-nurture-sequence`. Change a body by editing its file and syncing.
+- A new sequence starts switched off. Switching it on, and choosing who is enrolled,
+  is the person's call in the app. Say so.
+- Editing a delay does not move people already enrolled; they keep their dates.
+- Anything that comes back waiting for approval has not happened: give the link and stop.
+- After it is live, `nurture-health` shows how each step performs.
+
+End with the step table (day, name, subject), whether it matches, and whether the sequence is on.

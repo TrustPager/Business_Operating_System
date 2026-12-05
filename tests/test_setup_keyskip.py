@@ -205,5 +205,45 @@ class TestExistingKeyReuse(unittest.TestCase):
                          "Key-paste prompt must not appear when key already set")
 
 
+class TestNonInteractive(unittest.TestCase):
+    """--non-interactive never asks: it finishes keyless, or keeps a key already set."""
+
+    def _run(self, tmp: Path, existing: dict | None, detected: str | None):
+        config_path = tmp / "bos.json"
+        if existing is not None:
+            config_path.write_text(json.dumps(existing), encoding="utf-8")
+        mock_input = MagicMock(side_effect=AssertionError("input() must not be called"))
+        with (
+            patch.object(_SETUP, "CONFIG_PATH", config_path),
+            patch.object(_SETUP, "_install_doc_stack", return_value=0),
+            patch.object(_SETUP, "_register_firecrawl_mcp", return_value=None),
+            patch.object(_SETUP, "_seed_brand", return_value=None),
+            patch.object(_SETUP, "_find_key_in_mcp_config", return_value=detected),
+            patch.object(_SETUP, "_write_launcher_shim", return_value=tmp / "bos-run.py"),
+            patch("builtins.input", mock_input),
+            patch("sys.stdout", new_callable=StringIO),
+            patch("sys.argv", ["setup.py", "--skip-deps", "--non-interactive"]),
+        ):
+            rc = _SETUP.main()
+        return rc, json.loads(config_path.read_text(encoding="utf-8"))
+
+    def test_no_key_finishes_keyless_without_asking(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            # Even a key found in Claude Code's own config is not taken without asking.
+            rc, cfg = self._run(Path(tmp), None, FAKE_KEY)
+        self.assertEqual(rc, 0)
+        self.assertNotIn("api_key", cfg)
+        self.assertIn("bos_home", cfg)
+
+    def test_existing_key_and_fields_are_kept(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            rc, cfg = self._run(Path(tmp), {"api_key": FAKE_KEY, "workspaces": {"demo": {"api_key": "x"}}}, None)
+        self.assertEqual(rc, 0)
+        self.assertEqual(cfg.get("api_key"), FAKE_KEY)
+        self.assertEqual(cfg.get("workspaces"), {"demo": {"api_key": "x"}})
+
+
 if __name__ == "__main__":
     unittest.main()

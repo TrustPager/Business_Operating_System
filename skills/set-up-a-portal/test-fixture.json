@@ -1,0 +1,144 @@
+{
+ "_doc": "Offline fixture for `python tools/test-skill.py set-up-a-portal`. All data is made up. It runs create in show-only mode (no --confirm), so nothing is written: it checks the design lookup, the deal lookup and the plain-language list of what would change.",
+ "args": [
+  "create",
+  "--template",
+  "Client Project Portal",
+  "--opportunity",
+  "00000000-0000-4000-8000-000000000050",
+  "--name",
+  "Smith renovation portal",
+  "--set",
+  "welcome headline=Welcome to your project",
+  "--tab",
+  "Documents=documents,signing",
+  "--tab",
+  "Updates=notepads,files",
+  "--invite",
+  "demo+kit@mail.trustpager.net"
+ ],
+ "catalog": {
+  "resources": [
+   {
+    "id": "portals",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/portals"
+     },
+     {
+      "method": "GET",
+      "path": "/portals/templates"
+     },
+     {
+      "method": "GET",
+      "path": "/portals/templates/:template_id"
+     },
+     {
+      "method": "GET",
+      "path": "/portals/:portal_id"
+     }
+    ]
+   },
+   {
+    "id": "opportunities",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/opportunities"
+     },
+     {
+      "method": "GET",
+      "path": "/opportunities/:opportunity_id"
+     }
+    ]
+   },
+   {
+    "id": "contacts",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/contacts"
+     },
+     {
+      "method": "GET",
+      "path": "/contacts/:contact_id"
+     }
+    ]
+   }
+  ]
+ },
+ "responses": {
+  "portals/templates": {
+   "data": [
+    {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "name": "Client Project Portal",
+     "type": "client",
+     "config": {
+      "welcome": {
+       "headline": "Your project at a glance",
+       "body": "Follow progress here."
+      },
+      "menus": [
+       {
+        "id": "home",
+        "label": "Home",
+        "icon": "Home",
+        "sidebar": []
+       },
+       {
+        "id": "documents",
+        "label": "Documents",
+        "icon": "FileText",
+        "sidebar": []
+       }
+      ]
+     }
+    }
+   ],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "portals/templates/00000000-0000-4000-8000-000000000001": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Client Project Portal",
+    "type": "client",
+    "config": {
+     "welcome": {
+      "headline": "Your project at a glance",
+      "body": "Follow progress here."
+     },
+     "menus": [
+      {
+       "id": "home",
+       "label": "Home",
+       "icon": "Home",
+       "sidebar": []
+      },
+      {
+       "id": "documents",
+       "label": "Documents",
+       "icon": "FileText",
+       "sidebar": []
+      }
+     ]
+    }
+   }
+  },
+  "portals": {
+   "data": [],
+   "pagination": {
+    "has_more": false
+   }
+  },
+  "opportunities/00000000-0000-4000-8000-000000000050": {
+   "data": {
+    "id": "00000000-0000-4000-8000-000000000050",
+    "name": "Smith renovation"
+   }
+  }
+ }
+}

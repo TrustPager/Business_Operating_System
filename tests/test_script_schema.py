@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-SKILL_DIR = REPO / "skills" / "script-my-video"
+SKILL_DIR = REPO / "extras" / "skills" / "script-my-video"  # optional extras pack
 INPUT_FIXTURE = SKILL_DIR / "test-fixture.json"
 SAMPLE_SCRIPT = SKILL_DIR / "sample.script.json"
 

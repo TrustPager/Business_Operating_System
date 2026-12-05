@@ -1,4 +1,4 @@
-"""TrustPager auth + vendor identity — key resolution, secret shape, messages.
+"""TrustPager auth + vendor identity: key resolution, secret shape, messages.
 
 Everything here is TrustPager-specific and arrives at the kernel through the
 DriverConfig built in drivers/trustpager/__init__.py:
@@ -7,7 +7,7 @@ DriverConfig built in drivers/trustpager/__init__.py:
   - TP_ERROR_MAP: per-HTTP-code, user-facing message templates
   - APPROVAL_URL: where the operator approves a queued (202) write
 
-Imports only from kernel.runtime.* and stdlib — never from tools/.
+Imports only from kernel.runtime.* and stdlib, never from tools/.
 """
 
 from __future__ import annotations
@@ -32,19 +32,21 @@ CONFIG_PATH = Path.home() / ".claude" / "bos.json"
 
 # 202 approve-here page. Surfaced on ApprovalPending so the operator knows where
 # to go. Lives here (vendor identity) and is handed to the kernel via TP_CFG.
-APPROVAL_URL = "https://app.trustpager.com/settings/api?tab=approvals"
+# /work/approvals is the live Approvals page and the link the API itself returns
+# (checked 2026-12-06; /settings/approvals and /tasks/approvals are its old names).
+APPROVAL_URL = "https://app.trustpager.com/work/approvals"
 
 # The vendor key shape the redaction registry masks. Matches a REAL key (a long
 # token after the prefix), NOT the bare prefix that appears in docs/error
 # messages. Registered with the kernel registry when TP_CFG is constructed
 # (DriverConfig.__post_init__). The repo scanner keeps its own copy of this
-# shape (tools/check-no-secrets.py, SECRET_PATTERNS) — change both together.
+# shape (tools/check-no-secrets.py, SECRET_PATTERNS): change both together.
 TP_SECRET_PATTERN = r"tp_(?:live|test)_[A-Za-z0-9_\-]{16,}"
 
 # Per-code, user-facing messages. {path}/{url}/{detail}/{available} are filled
 # by the kernel's _format_http_error. Retry/backoff for 429/5xx lives in the
 # kernel transport; these templates are only used once retries are exhausted.
-# The "5xx" string key is the kernel's band sentinel — it covers any 500-599
+# The "5xx" string key is the kernel's band sentinel: it covers any 500-599
 # code that has no exact-code entry (see kernel.runtime.transport).
 TP_ERROR_MAP: dict[int | str, str] = {
     401: (
@@ -77,7 +79,7 @@ TP_ERROR_MAP: dict[int | str, str] = {
         "Slow the request rate, or contact support to raise your limit.\n"
         "Server said: {detail}"
     ),
-    # "5xx" band sentinel — used for any 500-599 code (the kernel falls back to
+    # "5xx" band sentinel: used for any 500-599 code (the kernel falls back to
     # this when there's no exact-code entry).
     "5xx": (
         "TrustPager returned a server error ({code}) for {path}.\n"

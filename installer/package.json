@@ -1,6 +1,6 @@
 {
   "name": "@trustpager/bos",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "One-command installer for the Business Operating System — the open-source AI operating system for running your business on Claude Code.",
   "bin": {
     "bos": "bin/bos.js"
