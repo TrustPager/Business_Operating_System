@@ -9,10 +9,13 @@ plus a stage name). For each opportunity it writes one Markdown file holding:
 - the activity timeline and the work orders
 - every call in the look-back window from both call sources (transcripts and
   phone call records), with duplicates removed and the full transcript text
-- recent emails found by the contact's email address
+- recent emails found by the contact's email address, with paragraph breaks kept
+  (the body rules are shared with check-my-inbox: tools/email_text.py)
 - recent text messages (and WhatsApp, when the key allows) by the contact's phone
 - a best-effort look at the business's website, from the email domain. That
   part is a hint only: check it before you rely on it.
+- with --work-order-updates: the opportunity's open work orders with their status,
+  the workspace's statuses and work order fields, ready for proposed changes
 
 Read only. This script never changes anything in the workspace. Claude reads
 the file, then proposes a call note, field and stage updates, tasks and a
@@ -26,6 +29,7 @@ Usage:
     python skills/wrap-up-a-call/fetch.py <id> --days 30 --out ./my-folder
     python skills/wrap-up-a-call/fetch.py <id> --json          # print JSON, write no files
     python skills/wrap-up-a-call/fetch.py <id> --no-research   # skip the website look-up
+    python skills/wrap-up-a-call/fetch.py <id> --work-order-updates
 
 Output: one file per opportunity at <out>/<first-last>/wrapup-<YYYY-MM-DD>.md
 (default <out> is ./trustpager-work/call-wrapups), and a JSON summary on stdout.
@@ -53,12 +57,14 @@ from trustpager_api import (  # noqa: E402
     emit_json, force_utf8_stdout, log, now_utc, paginate, parallel_get,
     parse_iso, resolve_path, use_workspace,
 )
+from email_text import message_body  # noqa: E402
 
 SKILL = "wrap-up-a-call"
 DEFAULT_OUT = "./trustpager-work/call-wrapups"
 APP_LINK = "https://app.trustpager.com/crm/opportunities/{id}"
 MAX_CALLS_FULL_TEXT = 15   # full transcript text for this many calls per opportunity
 BODY_CAP = 20000           # longest transcript kept, in characters
+EMAIL_BODY_CAP = 4000      # longest email body kept, in characters
 MAX_LIST_PAGES = 60        # safety net for a whole-stage pull (60 x 100 opportunities)
 MAX_CALL_LOG_PAGES = 5
 MAX_ADDRESSES = 3          # phones and emails swept per contact
@@ -291,7 +297,23 @@ def api_paths() -> dict[str, str]:
         "sms": _path("sms", "conversations", "sms/conversations"),
         "whatsapp": _path("whatsapp", "conversations", "whatsapp/conversations"),
         "crm_settings": _path("company", "crm-settings", "our-company/crm-settings"),
+        "work_orders": _path("work-orders", None, "work-orders"),
+        "wo_statuses": _path("work-order-config", "work-order-statuses", "work-order-statuses"),
+        "wo_fields": _path("work-order-config", "work-order-fields", "work-order-fields"),
     }
+
+
+def work_order_config(paths: dict[str, str]) -> dict[str, Any]:
+    """The workspace's work order statuses and fields, read once per run for --work-order-updates."""
+    out: dict[str, Any] = {"statuses": [], "fields": [], "state": "ok"}
+    replies = fan_out([("statuses", paths["wo_statuses"], {}), ("fields", paths["wo_fields"], {})])
+    for key in ("statuses", "fields"):
+        if failed(replies.get(key)):
+            out["state"] = status_of(replies.get(key))
+        out[key] = rows(replies.get(key))
+    out["statuses"].sort(key=lambda s: s.get("position") or 0)
+    out["fields"].sort(key=lambda f: f.get("position") or 0)
+    return out
 
 
 def fan_out(calls: list[tuple[str, str, dict[str, Any]]]) -> dict[str, dict[str, Any]]:
@@ -500,8 +522,43 @@ def _all_call_logs(first_page: Any, path: str, params: dict[str, Any]) -> list[d
     return found
 
 
+def open_work_orders(reply: Any, cfg: dict[str, Any]) -> dict[str, Any]:
+    """The opportunity's open work orders (status not a closed one), with what an update can send."""
+    statuses = [{"id": s.get("id"), "label": s.get("label"), "is_closed": bool(s.get("is_closed"))}
+                for s in cfg.get("statuses") or []]
+    closed = {s["id"] for s in statuses if s["is_closed"]}
+    fields = [{"slug": f.get("slug"), "label": f.get("label"), "type": f.get("type"),
+               "options": f.get("options") or None, "is_title": bool(f.get("is_title"))}
+              for f in cfg.get("fields") or [] if f.get("slug")]
+    title_slug = next((f["slug"] for f in fields if f["is_title"]), "deliverable")
+    items, closed_count = [], 0
+    for w in sorted(rows(reply), key=lambda w: (w.get("sort_order") or 0, str(w.get("created_at") or ""))):
+        status = w.get("crm_work_order_statuses") if isinstance(w.get("crm_work_order_statuses"), dict) else {}
+        status_id = w.get("status_id") or status.get("id")
+        if status_id in closed:
+            closed_count += 1
+            continue
+        data = w.get("data") if isinstance(w.get("data"), dict) else {}
+        people = []
+        for a in w.get("assignees") or []:
+            if isinstance(a, dict):
+                person = a.get("users") if isinstance(a.get("users"), dict) else a
+                people.append(str(person.get("full_name") or person.get("email") or a.get("user_id") or "?"))
+        items.append({
+            "id": w.get("id"), "title": data.get(title_slug) or "(untitled)",
+            "status": status.get("label") or w.get("status"), "status_id": status_id,
+            "schedule_date": w.get("schedule_date"), "schedule_time": w.get("schedule_time"),
+            "end_date": w.get("end_date"), "site_address": w.get("site_address"), "assignees": people,
+            "details": {k: v for k, v in data.items()
+                        if k != title_slug and not str(k).startswith("_") and v not in (None, "", [], {})},
+        })
+    return {"open": items, "closed_count": closed_count, "statuses": statuses, "fields": fields,
+            "title_field": title_slug}
+
+
 def collect(opp_id: str, paths: dict[str, str], settings: Any, days: int,
-            research: bool, now: datetime, quiet: bool) -> dict[str, Any]:
+            research: bool, now: datetime, quiet: bool,
+            wo_config: dict[str, Any] | None = None) -> dict[str, Any]:
     """Read everything about one opportunity. Returns a plain dict; never raises
     for a single channel that fails."""
     cutoff = now - timedelta(days=days)
@@ -565,6 +622,8 @@ def collect(opp_id: str, paths: dict[str, str], settings: Any, days: int,
     ]
     if pipeline_id:
         calls.append(("stages", f"{paths['pipelines']}/{pipeline_id}/stages", {}))
+    if wo_config is not None:
+        calls.append(("wo_full", paths["work_orders"], {"deal_id": opp_id, "limit": 100}))
     for i, (stored, e164) in enumerate(phones):
         for j, form in enumerate(dict.fromkeys([e164 or stored, stored])):
             calls.append((f"tr_phone_{i}_{j}", paths["transcripts"],
@@ -716,11 +775,12 @@ def collect(opp_id: str, paths: dict[str, str], settings: Any, days: int,
         for m in sorted(rows(r2.get(f"thread:{th['id']}")), key=lambda m: str(m.get("created_at") or "")):
             sender = str(m.get("from_email") or m.get("sender_email") or "")
             direction = m.get("direction") or ("inbound" if sender.lower() in contact_emails else "outbound")
+            body, source = message_body({**m, "direction": direction}, th, cap=EMAIL_BODY_CAP,
+                                        marker=" ...[cut short]")
             msgs.append({
                 "direction": direction, "when": m.get("sent_at") or m.get("created_at"),
-                "from": sender, "to": m.get("to_email"), "subject": m.get("subject"),
-                "body": cap(m.get("text_body") or th.get("last_message_preview")
-                            or "(no text stored for this email)", 1500),
+                "from": sender, "to": m.get("to_email") or m.get("recipient_email"),
+                "subject": m.get("subject"), "body": body, "body_from": source,
             })
         email_items.append({"thread_id": th.get("id"), "subject": th.get("subject") or "(no subject)",
                             "last_message_at": th.get("last_message_at"), "messages": msgs})
@@ -773,6 +833,12 @@ def collect(opp_id: str, paths: dict[str, str], settings: Any, days: int,
             "details": {k: v for k, v in data.items()
                         if not str(k).startswith("_") and v not in (None, "", [], {})},
         })
+    work_order_updates = None
+    if wo_config is not None:
+        work_order_updates = open_work_orders(r1.get("wo_full"), wo_config)
+        channels["open work orders"] = status_of(r1.get("wo_full"))
+        if wo_config.get("state") != "ok":
+            channels["work order statuses and fields"] = wo_config["state"]
     activities = [{"when": a.get("created_at"), "type": a.get("activity_type"),
                    "subject": a.get("subject"), "description": one_line(a.get("description"), 300)}
                   for a in sorted(rows(r1.get("activities")),
@@ -815,6 +881,7 @@ def collect(opp_id: str, paths: dict[str, str], settings: Any, days: int,
         "custom_fields": fields,
         "products": products,
         "work_orders": work_orders,
+        "work_order_updates": work_order_updates,
         "calls": {"in_window": len(in_window), "total_found": len(all_calls),
                   "latest_is_outside_window": outside_window, "items": call_items},
         "other_call_records": other_records,
@@ -975,14 +1042,15 @@ def render_markdown(w: dict[str, Any], days: int, now: datetime) -> str:
 
     L += [f"## Recent emails (conversations in the window: {len(w['emails'])})", ""]
     for th in w["emails"]:
-        L.append(f"### {th['subject']} (thread id `{th['thread_id']}`)")
+        L += [f"### {th['subject']} (thread id `{th['thread_id']}`)", ""]
         for m in th["messages"]:
             arrow = "IN " if m["direction"] == "inbound" else "OUT"
-            L.append(f"- **{arrow} {local(m['when'])}** from {m.get('from') or '(unknown)'}: "
-                     f"{one_line(m['body'], 1500)}")
+            note = {"preview": " (the thread preview: no full body was stored)",
+                    "html": ""}.get(str(m.get("body_from")), "")
+            L.append(f"**{arrow} {local(m['when'])}** from {m.get('from') or '(unknown)'}{note}:")
+            L += [""] + [f"> {line}".rstrip() for line in str(m["body"]).split("\n")] + [""]
         if not th["messages"]:
-            L.append("- (the messages in this conversation could not be read)")
-        L.append("")
+            L += ["- (the messages in this conversation could not be read)", ""]
     if not w["emails"]:
         L += [f"- (none in the window{_why(w, 'emails')})", ""]
 
@@ -1012,12 +1080,45 @@ def render_markdown(w: dict[str, Any], days: int, now: datetime) -> str:
         L += [f"- {f}" for f in w["flags"]]
         L.append("")
 
+    wu = w.get("work_order_updates")
+    if wu is not None:
+        L += ["## Open work orders (for proposed work order updates)", ""]
+        for o in wu["open"]:
+            bits = [f"status: {o.get('status') or '(none)'} (`{o.get('status_id')}`)"]
+            if o.get("schedule_date"):
+                bits.append(f"scheduled {o['schedule_date']}" + (f" {o['schedule_time']}" if o.get("schedule_time") else ""))
+            if o.get("end_date"):
+                bits.append(f"until {o['end_date']}")
+            if o.get("assignees"):
+                bits.append("crew: " + ", ".join(o["assignees"]))
+            L.append(f"- **{o['title']}** `{o.get('id')}` | " + " | ".join(bits))
+            for k, v in list((o.get("details") or {}).items())[:12]:
+                L.append(f"  - {k}: {one_line(v if isinstance(v, str) else json.dumps(v, default=str), 300)}")
+        if not wu["open"]:
+            L.append("- (no open work orders on this opportunity)")
+        if wu["closed_count"]:
+            L.append(f"- {wu['closed_count']} closed work order(s) left out.")
+        L += ["", "**Statuses** (send the id as status_id): "
+              + "; ".join(f"{s['label']} `{s['id']}`" + (" (closed)" if s["is_closed"] else "") for s in wu["statuses"])
+              if wu["statuses"] else "**Statuses:** (could not be read)", ""]
+        if wu["fields"]:
+            L.append("**Work order fields** (send under data, by slug):")
+            for f in wu["fields"]:
+                opts = f" options: {', '.join(str(x) for x in f['options'])}" if f.get("options") else ""
+                L.append(f"- `{f['slug']}` {f.get('label') or ''} [{f.get('type') or 'text'}]{opts}"
+                         + (" (the title)" if f.get("is_title") else ""))
+            L.append("")
+
     L += ["---", "",
           "## Proposed next steps (nothing is written until the person says yes)", "",
           "### Call note", "", "- To draft", "",
           "### Field and stage updates", "", "- To draft (only what changed on the call)", "",
           "### Tasks", "", "- To draft", "",
           "### Follow-up email", "", "- To draft", ""]
+    if wu is not None:
+        L += ["### Proposed work order updates", "",
+              "- To draft: for each open work order the call changed, its current and proposed status, "
+              "dates, crew or fields. Only what the call supports.", ""]
     return "\n".join(L)
 
 
@@ -1030,7 +1131,9 @@ def summary_of(w: dict[str, Any]) -> dict[str, Any]:
         "counts": {"calls_in_window": w["calls"]["in_window"], "calls_found": w["calls"]["total_found"],
                    "other_call_records": len(w["other_call_records"]), "email_conversations": len(w["emails"]),
                    "text_messages": len(w["text_messages"]), "whatsapp_messages": len(w["whatsapp_messages"]),
-                   "work_orders": len(w["work_orders"]), "activities": len(w["activities"])},
+                   "work_orders": len(w["work_orders"]), "activities": len(w["activities"]),
+                   **({"open_work_orders": len(w["work_order_updates"]["open"])}
+                      if w.get("work_order_updates") is not None else {})},
         "website": site.get("site_name") or site.get("title") or site.get("domain") or site.get("kind"),
         "channels": w["channels"], "flags": w["flags"],
     }
@@ -1056,6 +1159,9 @@ def main() -> int:
                         help="Most opportunities to read in one run (default 50)")
     parser.add_argument("--no-research", action="store_true",
                         help="Skip the look at the business's website")
+    parser.add_argument("--work-order-updates", action="store_true",
+                        help="Add a 'Proposed work order updates' section: the open work orders "
+                             "with their status, the statuses and the work order fields")
     parser.add_argument("--json", action="store_true",
                         help="Print everything as JSON and write no files")
     parser.add_argument("--json-only", action="store_true", help="Suppress progress messages")
@@ -1091,6 +1197,7 @@ def main() -> int:
             settings: Any = api_get(paths["crm_settings"])
         except BOSError as e:
             settings = {"error": str(e)}
+        wo_config = work_order_config(paths) if args.work_order_updates else None
     except BOSError as e:
         emit_error_and_exit(str(e), code=1)
         return 1
@@ -1102,7 +1209,7 @@ def main() -> int:
     results: list[dict[str, Any]] = []
     for opp_id in targets:
         try:
-            w = collect(opp_id, paths, settings, args.days, research, now, quiet)
+            w = collect(opp_id, paths, settings, args.days, research, now, quiet, wo_config)
         except Exception as e:  # noqa: BLE001  one opportunity must never stop the rest
             w = {"opportunity_id": opp_id, "error": f"{type(e).__name__}: {str(e)[:300]}"}
         if w.get("error"):

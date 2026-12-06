@@ -10,9 +10,15 @@ Give it the quote as a CSV or JSON file (products, quantities, prices), an inlin
 - plans the work orders the job needs: one per trade, one per stage, one per line, or one
   for the whole job, filled in using the workspace's own work order fields
 - reads the Proposal Builder state so you know whether the proposal still needs updating
+- with --allow-custom-lines, a line with no catalogue product is kept as a custom line
+  (its own name, price and quantity, printed on the invoice) and still gets its work order
+- sets intake fields (opportunity custom fields) named with --field, checked against each
+  field's type and options; every other field is kept
+- says who does each work order (--assign-to, --assign) and fills in each one's details
+  (--wo: status, dates, milestone, site, crew, which work order it waits for, its fields)
 
 SHOW ONLY by default: it prints the plan and changes nothing. Add --confirm to write.
-It never writes proposal content and never patches the opportunity's custom fields: the
+It never writes proposal content, and it writes only the custom fields you name: the
 proposal is read with GET /opportunities/:id/proposal and saved only through the proposal
 route (PUT), never by editing the opportunity. A write that comes back "queued for
 approval" has NOT happened: the script stops, prints where to approve it, and never
@@ -27,6 +33,9 @@ Usage:
     python skills/turn-quote-into-job/fetch.py --line "Basin mixer x 2 @ 180" --line "Labour x 6" --name "Quick job" --no-contact
     python skills/turn-quote-into-job/fetch.py --copy-lines-from <id> --name "Repeat job" --contact-id <id>
     python skills/turn-quote-into-job/fetch.py quote.csv --name "Smith bathroom" --contact jo@example.com --confirm
+    python skills/turn-quote-into-job/fetch.py quote.csv --opportunity <id> --allow-custom-lines \
+        --field "Budget=25000" --assign "Plumbing=sam@example.com" --wo "Plumbing:end_date=2026-12-20" \
+        --wo "Tiling:depends_on=Plumbing"
 
 CSV columns (any order, these names or the aliases): product, sku, quantity, unit_price,
 discount_percent, deposit_percent, description, stage, trade.
@@ -72,6 +81,26 @@ ALIASES = {
     "trade": ("trade", "crew", "team", "discipline"),
 }
 SCOPE_SLUGS = ("scope", "description", "details", "notes", "scope_of_work")
+# Names a workspace's catch-all catalogue product for custom lines usually has.
+CUSTOM_PRODUCT_NAMES = ("custom item", "custom line item", "custom line", "custom", "custom-item", "custom_item")
+# --wo keys that are work order settings rather than workspace fields.
+WO_SETTINGS = {
+    "status": "status", "schedule_date": "schedule_date", "schedule date": "schedule_date", "date": "schedule_date",
+    "start": "schedule_date", "start date": "schedule_date", "schedule_time": "schedule_time",
+    "schedule time": "schedule_time", "time": "schedule_time", "start time": "schedule_time",
+    "end_date": "end_date", "end date": "end_date", "due": "end_date", "due date": "end_date", "due_date": "end_date",
+    "finish": "end_date", "milestone": "is_milestone", "is_milestone": "is_milestone",
+    "site_address": "site_address", "site address": "site_address", "address": "site_address",
+    "assign": "assign", "assignee": "assign", "crew": "assign",
+    "depends on": "depends_on", "depends_on": "depends_on", "after": "depends_on",
+}
+DEPENDENCY_WORDS = ("dependencies", "dependency")
+TRUE_WORDS = ("true", "yes", "y", "1", "on", "ticked", "checked")
+FALSE_WORDS = ("false", "no", "n", "0", "off", "unticked", "unchecked")
+USABLE_ACTIONS = ("add", "update", "unchanged", "create product, then add", "custom line")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+DATETIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$")
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 class Waiting(Exception):
@@ -144,6 +173,75 @@ def path_for(resource: str, method: str, action: str, contains: str | None, fall
         return resolve_path(resource, method, action, path_contains=contains)
     except BOSError:
         return fallback
+
+
+def key_of(text: Any) -> str:
+    return re.sub(r"[\s_-]+", " ", str(text or "").strip().lower())
+
+
+def pairs(items: list[str] | None, option: str, shape: str) -> list[tuple[str, str]]:
+    """Repeatable "key=value" options as (key, value) pairs, in order."""
+    out = []
+    for item in items or []:
+        k, sep, v = item.partition("=")
+        if not sep or not k.strip():
+            raise BOSError(f"{option} takes {shape}, not '{item}'.")
+        out.append((k.strip(), v.strip()))
+    return out
+
+
+def coerce(value: str, ftype: str | None, options: list[Any] | None, label: str) -> Any:
+    """A typed-in value checked and converted for a custom field or work order field of this type."""
+    t = (ftype or "text").lower()
+    v = value.strip()
+    if t == "number":
+        try:
+            n = float(re.sub(r"[\s$,%]", "", v))
+        except ValueError:
+            raise BOSError(f"'{label}' takes a number, not '{value}'.") from None
+        return int(n) if n.is_integer() else n
+    if t in ("checkbox", "boolean"):
+        if v.lower() in TRUE_WORDS:
+            return True
+        if v.lower() in FALSE_WORDS:
+            return False
+        raise BOSError(f"'{label}' is a tick box: give yes or no, not '{value}'.")
+    if t in ("dropdown", "select", "multiselect"):
+        opts = [str(o) for o in (options or [])]
+        wanted = [x.strip() for x in v.split(",")] if t == "multiselect" else [v]
+        picked = []
+        for w in wanted:
+            hit = next((o for o in opts if o.lower() == w.lower()), None)
+            if hit is None:
+                raise BOSError(f"'{label}' must be one of: {', '.join(opts) or '(no options set)'}. Not '{w}'.")
+            picked.append(hit)
+        return picked if t == "multiselect" else picked[0]
+    if t == "date":
+        if not DATE_RE.match(v):
+            raise BOSError(f"'{label}' takes a date as YYYY-MM-DD, not '{value}'.")
+        return v
+    if t == "datetime":
+        if not (DATE_RE.match(v) or DATETIME_RE.match(v)):
+            raise BOSError(f"'{label}' takes a date (YYYY-MM-DD) or a date and time "
+                           f"(YYYY-MM-DDTHH:MM), not '{value}'.")
+        return v
+    if t == "url":
+        if not re.match(r"^https?://\S+$", v, re.I):
+            raise BOSError(f"'{label}' takes a web address starting with http:// or https://, not '{value}'.")
+        return v
+    if t in ("table", "autonumber"):
+        raise BOSError(f"'{label}' is a {t} field, which this script cannot fill in. Set it in the app.")
+    return v
+
+
+def find_field(fields: list[dict[str, Any]], wanted: str, key: str, what: str) -> dict[str, Any] | None:
+    """A field by its key (id or slug) or its label, ignoring case and spacing."""
+    w = key_of(wanted)
+    hits = [f for f in fields if key_of(f.get(key)) == w] or [f for f in fields if key_of(f.get("label")) == w]
+    if len(hits) > 1:
+        raise BOSError(f"More than one {what} is called '{wanted}': "
+                       f"{', '.join(str(f.get(key)) for f in hits)}. Use the key instead.")
+    return hits[0] if hits else None
 
 
 # =============================================================================
@@ -225,8 +323,70 @@ def copy_lines(opp_id: str, products_path: str) -> list[dict[str, Any]]:
             "product_id": r.get("product_id"), "product": p.get("name"), "sku": p.get("sku"),
             "quantity": r.get("quantity"), "unit_price": r.get("unit_price"),
             "discount_percent": r.get("discount_percent"), "deposit_percent": r.get("deposit_percent"),
-            "description": r.get("invoice_description")}.items() if v not in (None, "")})
+            "description": r.get("invoice_description") or line_text(r)}.items() if v not in (None, "")})
     return out
+
+
+def line_text(row: dict[str, Any]) -> str:
+    """The invoice description stored on an opportunity line (its Details tab), or ''."""
+    details = row.get("details") if isinstance(row.get("details"), dict) else {}
+    return str(row.get("invoice_description") or details.get("invoice_description") or "").strip()
+
+
+# =============================================================================
+# Custom fields, people
+# =============================================================================
+
+
+def plan_fields(items: list[tuple[str, str]], defs: list[dict[str, Any]],
+                current: dict[str, Any]) -> list[dict[str, Any]]:
+    """--field label=value checked against the workspace's opportunity custom fields."""
+    out = []
+    for wanted, value in items:
+        f = find_field([d for d in defs if isinstance(d, dict)], wanted, "id", "custom field")
+        if not f:
+            names = ", ".join(f"{d.get('label')} ({d.get('id')})" for d in defs[:40] if isinstance(d, dict))
+            raise BOSError(f"No opportunity custom field is called '{wanted}'. The fields: {names or 'none'}"
+                           + (" ..." if len(defs) > 40 else ""))
+        typed = coerce(value, f.get("type"), f.get("options"), str(f.get("label") or f.get("id")))
+        before = current.get(f["id"])
+        out.append({"id": f["id"], "label": f.get("label"), "type": f.get("type"), "value": typed,
+                    "current": before, "sensitive": bool(f.get("sensitive")),
+                    "action": "unchanged" if before == typed else "set"})
+    return out
+
+
+def load_users() -> list[dict[str, Any]]:
+    path = path_for("company", "GET", "list", "our-company/users", "our-company/users")
+    return [u for u in rows_of(api_get(path, limit=200)) if isinstance(u, dict)]
+
+
+PEOPLE: dict[str, str] = {}   # user id -> "Name <email>", for showing the crew in the plan
+
+
+def resolve_people(text: str, users: list[dict[str, Any]]) -> list[str]:
+    """User ids for "email, name or id" (comma separated for a crew), from the workspace's team."""
+    ids = []
+    for one in [x.strip() for x in text.split(",") if x.strip()]:
+        q = one.lower()
+        hits = []
+        for u in users:
+            person = u.get("users") if isinstance(u.get("users"), dict) else {}
+            uid = str(u.get("user_id") or person.get("id") or "")
+            if q in (uid.lower(), str(person.get("email") or "").lower(), str(person.get("full_name") or "").lower()):
+                hits.append(uid)
+                PEOPLE[uid] = f"{person.get('full_name') or '?'} <{person.get('email') or '?'}>"
+        hits = list(dict.fromkeys(h for h in hits if h))
+        if not hits and UUID_RE.fullmatch(one):
+            hits = [one.lower()]
+        if not hits:
+            team = "; ".join(f"{(u.get('users') or {}).get('full_name') or '?'} <{(u.get('users') or {}).get('email') or '?'}>"
+                             for u in users[:20])
+            raise BOSError(f"No team member matches '{one}'. The team: {team or 'nobody listed'}")
+        if len(hits) > 1:
+            raise BOSError(f"More than one team member matches '{one}'. Use their email.")
+        ids.append(hits[0])
+    return ids
 
 
 # =============================================================================
@@ -292,10 +452,50 @@ def match_lines(lines: list[dict[str, Any]], catalogue: list[dict[str, Any]]) ->
     return out
 
 
-def diff_with_existing(lines: list[dict[str, Any]], existing: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def same_number(a: Any, b: Any) -> bool:
+    return (a is None and b in (None, 0, 0.0)) or (b is None and a in (None, 0, 0.0)) or \
+           (a is not None and b is not None and abs(float(a) - float(b)) < 0.005)
+
+
+def find_carrier(catalogue: list[dict[str, Any]], wanted: str | None) -> dict[str, Any]:
+    """The catalogue product custom lines are added under: named with --custom-product, else the
+    workspace's own "Custom item" product, else one to create (shown in the plan first)."""
+    usable = [p for p in catalogue if not p.get("platform_plan_key")]
+    if wanted:
+        w = wanted.strip().lower()
+        hits = [p for p in usable if str(p.get("id")).lower() == w] or \
+               [p for p in usable if str(p.get("sku") or "").strip().lower() == w] or \
+               [p for p in usable if str(p.get("name") or "").strip().lower() == w]
+        if len(hits) != 1:
+            raise BOSError(f"--custom-product '{wanted}' matches {len(hits)} catalogue products. "
+                           f"Give its exact name, SKU or id.")
+        return {"id": str(hits[0]["id"]), "name": hits[0].get("name"), "create": False}
+    for name in CUSTOM_PRODUCT_NAMES:
+        hit = next((p for p in usable if str(p.get("name") or "").strip().lower() == name
+                    or str(p.get("sku") or "").strip().lower() == name), None)
+        if hit:
+            return {"id": str(hit["id"]), "name": hit.get("name"), "create": False}
+    return {"id": None, "name": "Custom item", "create": True}
+
+
+def diff_with_existing(lines: list[dict[str, Any]], existing: list[dict[str, Any]],
+                       carrier_id: str | None = None) -> list[dict[str, Any]]:
     """Mark each line add, update, unchanged or skip; return the existing lines left alone."""
     pool = list(existing)
     for line in lines:
+        if line.get("custom"):
+            hit = next((e for e in pool if carrier_id and str(e.get("product_id")) == carrier_id
+                        and line_text(e).lower() == line["custom_text"].lower()), None)
+            line["existing_id"] = hit.get("id") if hit else None
+            if not hit:
+                line["action"] = "custom line"
+                continue
+            pool.remove(hit)
+            changed = not same_number(line["quantity"], hit.get("quantity")) or \
+                not same_number(line["price"], hit.get("unit_price")) or \
+                (line["discount_percent"] is not None and not same_number(line["discount_percent"], hit.get("discount_percent")))
+            line["action"] = "update" if changed else "unchanged"
+            continue
         if line["problems"] and not line["product"]:
             line["action"], line["existing_id"] = "skip", None
             continue
@@ -332,7 +532,7 @@ def pname(line: dict[str, Any]) -> str:
 def plan_work_orders(lines: list[dict[str, Any]], mode: str, job_title: str,
                      explicit: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str]:
     """The work orders this job needs, as [{title, scope, line_numbers, ...}], and the mode used."""
-    usable = [l for l in lines if l["action"] in ("add", "update", "unchanged", "create product, then add")]
+    usable = [l for l in lines if l["action"] in USABLE_ACTIONS]
     if explicit:
         return [{"title": str(w.get("title") or w.get("name") or w.get("deliverable") or "").strip() or f"Work order {i}",
                  "scope": str(w.get("scope") or w.get("description") or "").strip(), "line_numbers": [],
@@ -403,13 +603,31 @@ def build_plan(args: argparse.Namespace, quiet: bool) -> dict[str, Any]:
     log(SKILL, "reading the product catalogue...", quiet=quiet)
     catalogue: list[dict[str, Any]] = []
     for p in paginate(resolve_path("products"), max_pages=MAX_CATALOGUE // 100, limit=100,
-                      fields="id,name,sku,price,unit,description,is_active,currency"):
+                      fields="id,name,sku,price,unit,description,is_active,currency,platform_plan_key"):
         catalogue.append(p)
     lines = match_lines(raw_lines, catalogue)
+
+    # ---- lines with no catalogue product, kept as custom lines ------------------------
+    carrier: dict[str, Any] | None = None
+    if args.allow_custom_lines and not args.create_missing_products:
+        unmatched = [l for l in lines if not l["product"] and not l["problems"] and (l["name"] or l["sku"])]
+        if unmatched:
+            carrier = find_carrier(catalogue, args.custom_product)
+        for l in unmatched:
+            if l["price"] is None:
+                l["problems"].append("A custom line needs a price (a product that is not in the catalogue has none).")
+                continue
+            l["custom"] = True
+            l["custom_text"] = (l["name"] or l["sku"]) + (f": {l['description']}" if l["description"] else "")
+        if carrier and carrier["create"] and any(l.get("custom") for l in lines):
+            flags.append(f"No catalogue product for custom lines was found, so '{carrier['name']}' (price 0) is added "
+                         f"to the catalogue to carry them. Each custom line keeps its own name, price and quantity "
+                         f"(its name prints on the invoice). Name an existing product with --custom-product instead.")
 
     # ---- the opportunity ---------------------------------------------------------
     opp: dict[str, Any] = {"action": "update" if opp_id else "create", "id": opp_id}
     existing_lines: list[dict[str, Any]] = []
+    got: dict[str, Any] = {}
     if opp_id:
         log(SKILL, "reading the opportunity...", quiet=quiet)
         got = obj(api_get(fill(opp_get_tpl, opp_id)))
@@ -444,12 +662,26 @@ def build_plan(args: argparse.Namespace, quiet: bool) -> dict[str, Any]:
                            f"Update it with --opportunity {twin}, or pass --allow-duplicate to create another.")
         if args.quote_ref:
             opp["dedup_key"] = args.quote_ref
-    leftovers = diff_with_existing(lines, existing_lines)
-    opp["lines_left_alone"] = [{"product": (e.get("crm_products") or {}).get("name"), "quantity": e.get("quantity")}
-                               for e in leftovers]
+    leftovers = diff_with_existing(lines, existing_lines, (carrier or {}).get("id"))
+    opp["lines_left_alone"] = [{"product": line_text(e) or (e.get("crm_products") or {}).get("name"),
+                                "quantity": e.get("quantity")} for e in leftovers]
+
+    # ---- intake fields (opportunity custom fields) -----------------------------------
+    field_items = pairs(args.field, "--field", '"<custom field label or key>=<value>"')
+    field_items += [(str(k), str(v)) for k, v in (settings.get("fields") or {}).items()] \
+        if isinstance(settings.get("fields"), dict) else []
+    fields: list[dict[str, Any]] = []
+    if field_items:
+        crm = obj(api_get(path_for("company", "GET", "list", "crm-settings", "our-company/crm-settings")))
+        defs = ((crm.get("custom_fields") or {}).get("deal") or []) if isinstance(crm.get("custom_fields"), dict) else []
+        current = got.get("metadata") if isinstance(got.get("metadata"), dict) else {}
+        fields = plan_fields(field_items, defs, current)
+        for f in fields:
+            if f["sensitive"]:
+                flags.append(f"'{f['label']}' is a sensitive field: it is stored encrypted and shows masked afterwards.")
 
     # ---- products not in the catalogue ---------------------------------------------
-    missing = [l for l in lines if not l["product"] and not l["problems"]]
+    missing = [l for l in lines if not l["product"] and not l["problems"] and not l.get("custom")]
     for l in missing:
         if args.create_missing_products:
             if l["price"] is None:
@@ -484,11 +716,21 @@ def build_plan(args: argparse.Namespace, quiet: bool) -> dict[str, Any]:
     existing_wos = rows_of(api_get(wo_path, deal_id=opp_id, limit=100)) if opp_id else []
     title_slug = next((f["slug"] for f in wo_fields if f.get("is_title")), "deliverable")
     have = {str((w.get("data") or {}).get(title_slug) or "").strip().lower() for w in existing_wos}
+    by_n = {l["n"]: l for l in lines}
     for wo in wos:
-        data, warns = work_order_data(wo, wo_fields, extra)
+        wo["keys"] = list(dict.fromkeys([wo["title"]] + [by_n[n][k] for n in wo["line_numbers"] if n in by_n
+                                                         for k in ("trade", "stage") if by_n[n][k]]))
+        wo.setdefault("assignee_ids", [])
+        wo.update(settings={}, depends_on=[], data_extra={})
+    apply_wo_details(args, wos, wo_fields, statuses, sorted(have), flags)
+    for wo in wos:
+        data, warns = work_order_data(wo, wo_fields, {**extra, **wo["data_extra"]})
         wo["data"], wo["warnings"] = data, warns
         wo["action"] = "exists" if wo["title"].strip().lower() in have else "create"
-        wo["status_label"] = (status or {}).get("label")
+        wo["status_label"] = (wo.get("status_override") or status or {}).get("label")
+        if wo["action"] == "exists" and (wo["settings"] or wo["data_extra"] or wo["depends_on"]):
+            flags.append(f"The work order '{wo['title']}' is already on the opportunity, so its --wo and --assign "
+                         f"details were not applied. Change it in the app or with the work order API.")
     flags += sorted({w for wo in wos for w in wo["warnings"]})
 
     # ---- products that stamp their own work orders ---------------------------------
@@ -518,10 +760,92 @@ def build_plan(args: argparse.Namespace, quiet: bool) -> dict[str, Any]:
         except BOSError as e:
             proposal = {"state": "could not be read", "note": str(e).splitlines()[0][:160]}
 
-    total = round(sum(l["total"] for l in lines if l["action"] in ("add", "update", "unchanged", "create product, then add")), 2)
+    total = round(sum(l["total"] for l in lines if l["action"] in USABLE_ACTIONS), 2)
     return {"opportunity": opp, "lines": lines, "total": total, "work_orders": wos, "work_order_mode": wo_mode,
             "status": status, "proposal": proposal, "flags": flags, "catalogue_size": len(catalogue),
-            "work_order_path": wo_path, "title_slug": title_slug, "existing_work_orders": len(existing_wos)}
+            "work_order_path": wo_path, "title_slug": title_slug, "existing_work_orders": len(existing_wos),
+            "fields": fields, "custom_carrier": carrier}
+
+
+def apply_wo_details(args: argparse.Namespace, wos: list[dict[str, Any]], wo_fields: list[dict[str, Any]],
+                     statuses: list[dict[str, Any]], existing_titles: list[str], flags: list[str]) -> None:
+    """Fold --assign-to, --assign and --wo into the planned work orders (checked, nothing written)."""
+    assign = pairs(args.assign, "--assign", '"<trade or work order title>=<person email, name or id>"')
+    details: list[tuple[str, str, str]] = []
+    for item in args.wo or []:
+        left, sep, value = item.partition("=")
+        title, colon, key = left.rpartition(":")
+        if not sep or not colon or not title.strip() or not key.strip():
+            raise BOSError(f"--wo takes \"<work order title>:<field>=<value>\", not '{item}'.")
+        details.append((title.strip(), key.strip(), value.strip()))
+    people_needed = bool(args.assign_to or assign or any(WO_SETTINGS.get(key_of(k)) == "assign" for _, k, _ in details))
+    users = load_users() if people_needed else []
+    default = resolve_people(args.assign_to, users) if args.assign_to else []
+    for wo in wos:
+        if not wo["assignee_ids"] and default:
+            wo["assignee_ids"] = list(default)
+    titles = ", ".join(f"'{w['title']}'" for w in wos) or "(none planned)"
+
+    for wanted, who in assign:
+        w = wanted.lower()
+        hits = [wo for wo in wos if wo["title"].lower() == w] or \
+               [wo for wo in wos if any(k.lower() == w for k in wo["keys"])]
+        if not hits:
+            raise BOSError(f"--assign '{wanted}' matches no planned work order or trade. The work orders: {titles}")
+        ids = resolve_people(who, users)
+        for wo in hits:
+            wo["assignee_ids"] = ids
+
+    all_titles = {wo["title"].lower() for wo in wos} | set(existing_titles)
+    for title, key, value in details:
+        wo = next((x for x in wos if x["title"].lower() == title.lower()), None)
+        if not wo:
+            raise BOSError(f"--wo '{title}' is not a planned work order. The work orders: {titles}")
+        setting = WO_SETTINGS.get(key_of(key))
+        field = None if setting else find_field(wo_fields, key, "slug", "work order field")
+        if not setting and not field and key_of(key) in DEPENDENCY_WORDS:
+            setting = "depends_on"
+        label = f"{wo['title']}: {key}"
+        if setting == "status":
+            st = next((s for s in statuses if str(s.get("label") or "").lower() == value.lower()), None)
+            if not st:
+                raise BOSError(f"--wo {label}: no work order status is called '{value}'. The statuses: "
+                               f"{', '.join(str(s.get('label')) for s in statuses)}")
+            wo["status_override"] = st
+        elif setting in ("schedule_date", "end_date"):
+            if not DATE_RE.match(value):
+                raise BOSError(f"--wo {label} takes a date as YYYY-MM-DD, not '{value}'.")
+            wo["settings"][setting] = value
+        elif setting == "schedule_time":
+            if not TIME_RE.match(value):
+                raise BOSError(f"--wo {label} takes a time as HH:MM (24 hour), not '{value}'.")
+            wo["settings"][setting] = value
+        elif setting == "is_milestone":
+            wo["settings"][setting] = coerce(value, "checkbox", None, label)
+        elif setting == "site_address":
+            wo["settings"][setting] = value
+        elif setting == "assign":
+            wo["assignee_ids"] = resolve_people(value, users)
+        elif setting == "depends_on":
+            names = [x.strip() for x in value.split(",") if x.strip()]
+            for n in names:
+                if n.lower() not in all_titles:
+                    raise BOSError(f"--wo {label}: '{n}' is not a work order on this job. The work orders: {titles}")
+                if n.lower() == wo["title"].lower():
+                    raise BOSError(f"--wo {label}: a work order cannot wait for itself.")
+            wo["depends_on"] += names
+        elif field:
+            wo["data_extra"][field["slug"]] = coerce(value, field.get("type"), field.get("options"),
+                                                     str(field.get("label") or field["slug"]))
+        else:
+            fields_list = ", ".join(f"{f.get('slug')} ({f.get('label')})" for f in wo_fields)
+            raise BOSError(f"--wo {label}: '{key}' is not a work order setting or field. Settings: status, "
+                           f"schedule_date, schedule_time, end_date (due), milestone, site_address, assign, "
+                           f"depends_on. Fields: {fields_list or 'none'}")
+    dep_loops = {(wo["title"].lower(), d.lower()) for wo in wos for d in wo["depends_on"]}
+    for a, b in dep_loops:
+        if (b, a) in dep_loops:
+            raise BOSError(f"'{a}' and '{b}' wait for each other, which would never start. Keep one direction.")
 
 
 def resolve_contact(query: str) -> str:
@@ -613,27 +937,58 @@ def apply_plan(plan: dict[str, Any], args: argparse.Namespace, done: list[dict[s
                 raise BOSError(f"The product '{l['name']}' was created but no id came back. Run the plan again to see where it stands.")
             l["product"] = {"id": made["id"], "name": made.get("name") or l["name"], "price": made.get("price")}
             l["action"] = "add"
+    carrier = plan.get("custom_carrier")
+    if carrier and carrier.get("create") and any(l["action"] == "custom line" for l in plan["lines"]):
+        made = write(f"create product {carrier['name']} (carries custom lines)", lambda: idempotent_post(
+            resolve_path("products", "POST", "create"),
+            {"name": carrier["name"], "price": 0,
+             "description": "Carries custom quote lines. Each line keeps its own name and price."},
+            idempotency_key=f"bos-quote-{run}-custom-product"))
+        if not made.get("id"):
+            raise BOSError(f"The product '{carrier['name']}' was created but no id came back. Run the plan again to see where it stands.")
+        carrier.update(id=str(made["id"]), create=False)
 
-    # 2. the opportunity
+    # 2. the opportunity, with its intake fields
+    set_fields = {f["id"]: f["value"] for f in plan.get("fields") or [] if f["action"] == "set"}
     if opp["action"] == "create":
         body = {"name": opp["name"]}
         for k in ("contact_id", "pipeline_id", "stage_id", "lead_source", "notes", "currency"):
             if opp.get(k):
                 body[k] = opp[k]
+        metadata = dict(set_fields)
         if opp.get("dedup_key"):
-            body["metadata"] = {"dedup_key": opp["dedup_key"]}
+            metadata["dedup_key"] = opp["dedup_key"]
+        if metadata:
+            body["metadata"] = metadata
         made = write("create opportunity", lambda: idempotent_post(
             resolve_path("opportunities", "POST", "create"), body, idempotency_key=f"bos-quote-{run}-opportunity"))
         if not made.get("id"):
             raise BOSError("The opportunity was created but no id came back. Look for it in the app before running this again.")
         opp["id"], opp["link"] = str(made["id"]), APP_LINK.format(id=made["id"])
-    elif args.notes:
-        write("update opportunity notes", lambda: api_patch(fill(path_for("opportunities", "PATCH", "get", None, "opportunities/:opportunity_id"), opp["id"]),
-                                                              {"notes": args.notes}))
+    else:
+        patch: dict[str, Any] = {}
+        if args.notes:
+            patch["notes"] = args.notes
+        if set_fields:
+            patch["metadata"] = set_fields   # merged into the stored fields: others are kept
+        if patch:
+            write("update opportunity " + " and ".join(x for x, on in (("notes", args.notes), ("fields", set_fields)) if on),
+                  lambda: api_patch(fill(path_for("opportunities", "PATCH", "get", None, "opportunities/:opportunity_id"),
+                                         opp["id"]), patch))
 
     # 3. the lines
     for l in plan["lines"]:
-        if l["action"] == "add":
+        if l["action"] == "custom line":
+            body = {"product_id": carrier["id"], "quantity": l["quantity"], "unit_price": l["price"],
+                    "invoice_description": l["custom_text"]}
+            if l.get("discount_percent") is not None:
+                body["discount_percent"] = l["discount_percent"]
+            if l.get("deposit_percent") is not None:
+                body["deposit_percent"] = l["deposit_percent"]
+            made = write(f"add custom line {l['n']}: {l['custom_text'][:60]}", lambda b=body, n=l["n"]: idempotent_post(
+                fill(products_path, opp["id"]), b, idempotency_key=f"bos-quote-{run}-{opp['id']}-line-{n}"))
+            l["deal_product_id"] = made.get("id")
+        elif l["action"] == "add":
             body = {"product_id": l["product"]["id"], "quantity": l["quantity"]}
             for k in ("unit_price", "discount_percent", "deposit_percent"):
                 if l.get(k) is not None:
@@ -648,9 +1003,12 @@ def apply_plan(plan: dict[str, Any], args: argparse.Namespace, done: list[dict[s
             for k in ("unit_price", "discount_percent", "deposit_percent"):
                 if l.get(k) is not None:
                     body[k] = l[k]
-            if l["description"]:
+            if l.get("custom"):
+                body["unit_price"] = l["price"]
+                body["invoice_description"] = l["custom_text"]
+            elif l["description"]:
                 body["invoice_description"] = l["description"]
-            write(f"update line {l['n']}: {l['product'].get('name')}", lambda b=body, e=l["existing_id"]: api_patch(
+            write(f"update line {l['n']}: {pname(l)}", lambda b=body, e=l["existing_id"]: api_patch(
                 f"{fill(products_path, opp['id'])}/{e}", b))
             l["deal_product_id"] = l["existing_id"]
         elif l["action"] == "unchanged":
@@ -659,8 +1017,9 @@ def apply_plan(plan: dict[str, Any], args: argparse.Namespace, done: list[dict[s
     # 4. work orders: read again first, because a product can stamp its own
     wo_path = plan["work_order_path"]
     title_slug = plan["title_slug"]
-    now_have = {str((w.get("data") or {}).get(title_slug) or "").strip().lower()
+    now_have = {str((w.get("data") or {}).get(title_slug) or "").strip().lower(): w.get("id")
                 for w in rows_of(api_get(wo_path, deal_id=opp["id"], limit=100))}
+    ids_by_title = {t: i for t, i in now_have.items() if t and i}
     sort_order = plan["existing_work_orders"]
     for wo in plan["work_orders"]:
         if wo["title"].strip().lower() in now_have:
@@ -675,19 +1034,35 @@ def apply_plan(plan: dict[str, Any], args: argparse.Namespace, done: list[dict[s
                 body["deal_id"] = opp["id"]
         else:
             body["deal_id"] = opp["id"]
-        if plan["status"]:
-            body["status_id"] = plan["status"]["id"]
-        assignees = wo.get("assignee_ids") or ([args.assign_to] if args.assign_to else [])
-        if assignees:
-            body["assignee_ids"] = assignees
+        status = wo.get("status_override") or plan["status"]
+        if status:
+            body["status_id"] = status["id"]
+        if wo.get("assignee_ids"):
+            body["assignee_ids"] = wo["assignee_ids"]
         for key, val in (("schedule_date", wo.get("schedule_date") or args.schedule_date),
                          ("site_address", wo.get("site_address") or args.site_address)):
             if val:
                 body[key] = val
+        body.update(wo.get("settings") or {})
         made = write(f"create work order: {wo['title']}", lambda b=body, i=sort_order: idempotent_post(
             wo_path, b, idempotency_key=f"bos-quote-{run}-{opp['id']}-wo-{i}"))
         wo["id"], wo["action"] = made.get("id"), "created"
+        if wo["id"]:
+            ids_by_title[wo["title"].strip().lower()] = wo["id"]
         sort_order += 1
+
+    # 5. which work order waits for which (the job timeline)
+    dep_tpl = path_for("job-costing", "POST", "create", "dependencies", "work-orders/:work_order_id/dependencies")
+    for wo in plan["work_orders"]:
+        if wo["action"] != "created":
+            continue
+        for other in wo.get("depends_on") or []:
+            first = ids_by_title.get(other.strip().lower())
+            if not first:
+                done.append({"step": f"'{wo['title']}' waits for '{other}'", "result": "skipped: that work order has no id"})
+                continue
+            write(f"'{wo['title']}' waits for '{other}'", lambda w=wo["id"], f=first: idempotent_post(
+                fill(dep_tpl, w), {"depends_on_work_order_id": f}, idempotency_key=f"bos-quote-{run}-dep-{w}-{f}"))
 
 
 # =============================================================================
@@ -718,6 +1093,8 @@ def render(plan: dict[str, Any], applied: list[dict[str, Any]] | None, waiting: 
     for l in plan["lines"]:
         if l["product"]:
             prod = l["product"].get("name")
+        elif l.get("custom"):
+            prod = f"CUSTOM LINE (carried by the product '{(plan.get('custom_carrier') or {}).get('name')}')"
         elif l["action"] == "create product, then add":
             prod = "NEW: will be added to the catalogue"
         else:
@@ -729,14 +1106,26 @@ def render(plan: dict[str, Any], applied: list[dict[str, Any]] | None, waiting: 
           f"unless it was set by hand.", ""]
     if opp.get("lines_left_alone"):
         L += [f"{len(opp['lines_left_alone'])} existing lines are not in the file and are left alone (this script never removes a line).", ""]
+    if plan.get("fields"):
+        L += ["## Intake fields (opportunity custom fields)", "", "| Field | Now | Becomes | Action |", "|---|---|---|---|"]
+        for f in plan["fields"]:
+            L.append(f"| {cell(f['label'])} (`{f['id']}`) | {cell(f['current']) if f['current'] not in (None, '') else '(empty)'} | "
+                     f"{cell(f['value'])} | {f['action']} |")
+        L += ["", "Only the fields named are written; every other field is kept as it is.", ""]
     L += ["## Work orders", ""]
     if not plan["work_orders"]:
         L += ["None planned.", ""]
     else:
         L += [f"One per {plan['work_order_mode']}. Status for new ones: {(plan['status'] or {}).get('label') or '(workspace default)'}.", "",
-              "| Work order | Covers lines | Action |", "|---|---|---|"]
+              "| Work order | Covers lines | Status | Crew | Details | Action |", "|---|---|---|---|---|---|"]
         for wo in plan["work_orders"]:
-            L.append(f"| {cell(wo['title'])} | {', '.join(str(n) for n in wo['line_numbers']) or '(your list)'} | {wo['action']} |")
+            bits = [f"{k}: {v}" for k, v in (wo.get("settings") or {}).items()]
+            bits += [f"{k}: {v if not isinstance(v, list) else ', '.join(map(str, v))}" for k, v in (wo.get("data_extra") or {}).items()]
+            if wo.get("depends_on"):
+                bits.append("waits for: " + ", ".join(wo["depends_on"]))
+            crew = ", ".join(PEOPLE.get(i, i) for i in wo.get("assignee_ids") or []) or "(nobody)"
+            L.append(f"| {cell(wo['title'])} | {', '.join(str(n) for n in wo['line_numbers']) or '(your list)'} | "
+                     f"{cell(wo.get('status_label') or '')} | {cell(crew)} | {cell('; '.join(bits)) or ''} | {wo['action']} |")
         L.append("")
     pr = plan["proposal"]
     L += ["## Proposal", ""]
@@ -765,7 +1154,8 @@ def json_view(plan: dict[str, Any], applied: list[dict[str, Any]] | None, waitin
             "opportunity": plan["opportunity"], "total": plan["total"],
             "lines": [{**{k: v for k, v in l.items() if k != "product"}, "product": (l["product"] or {}).get("name"),
                        "product_id": (l["product"] or {}).get("id")} for l in plan["lines"]],
-            "work_orders": plan["work_orders"], "proposal": plan["proposal"], "writes": applied or [], "flags": plan["flags"]}
+            "work_orders": plan["work_orders"], "fields": plan.get("fields") or [], "custom_carrier": plan.get("custom_carrier"),
+            "proposal": plan["proposal"], "writes": applied or [], "flags": plan["flags"]}
 
 
 def main() -> int:
@@ -796,7 +1186,25 @@ def main() -> int:
     parser.add_argument("--job-title", default=None, help="Title of the single work order when the whole job is one.")
     parser.add_argument("--wo-status", default=None, metavar="LABEL", help="Status for new work orders (default: the first open status).")
     parser.add_argument("--wo-field", action="append", metavar="SLUG=VALUE", help="Set another work order field. Repeatable.")
-    parser.add_argument("--assign-to", default=None, metavar="USER_ID", help="User id to assign every new work order to.")
+    parser.add_argument("--assign-to", default=None, metavar="PERSON",
+                        help="Who does every new work order by default: a team member's email, name or user id "
+                             "(comma separated for a crew).")
+    parser.add_argument("--assign", action="append", metavar="WORK=PERSON",
+                        help="Who does one work order: \"<trade or work order title>=<email, name or id>\". Repeatable; "
+                             "beats --assign-to for that work order.")
+    parser.add_argument("--wo", action="append", metavar="TITLE:FIELD=VALUE",
+                        help="A detail for one work order: \"<title>:<field>=<value>\". Fields: status, schedule_date, "
+                             "schedule_time, end_date (due), milestone, site_address, assign, depends_on, or any "
+                             "work order field by slug or label. Repeatable.")
+    parser.add_argument("--field", action="append", metavar="FIELD=VALUE",
+                        help="Set an opportunity custom field (intake field) by label or key, checked against the "
+                             "field's type and options. Repeatable.")
+    parser.add_argument("--allow-custom-lines", action="store_true",
+                        help="A line with no catalogue product becomes a custom line (its own name, price and "
+                             "quantity) instead of stopping the quote. Needs a price.")
+    parser.add_argument("--custom-product", default=None, metavar="NAME_OR_SKU",
+                        help="With --allow-custom-lines: the catalogue product that carries custom lines "
+                             "(default: one named 'Custom item', created when there is none).")
     parser.add_argument("--schedule-date", default=None, metavar="YYYY-MM-DD")
     parser.add_argument("--site-address", default=None)
     parser.add_argument("--confirm", action="store_true", help="Make the changes. Without it nothing is written.")
@@ -823,8 +1231,8 @@ def main() -> int:
             if blocking:
                 names = ", ".join(f"line {l['n']} ({l['name'] or l['sku'] or 'no product'})" for l in blocking)
                 raise BOSError(f"Not writing anything: {names} cannot be added, and a half quote is worse than none. "
-                               f"Fix the names, SKUs or prices, or pass --create-missing-products to add unknown "
-                               f"products to the catalogue first.")
+                               f"Fix the names, SKUs or prices, pass --allow-custom-lines to keep them as custom "
+                               f"lines, or --create-missing-products to add them to the catalogue first.")
             applied = []
             try:
                 apply_plan(plan, args, applied)

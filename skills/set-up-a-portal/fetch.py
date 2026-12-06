@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """set-up-a-portal: create a client portal from a design (template), or change one from a plain text file.
 
-Three jobs, one script:
+Five jobs, one script:
     templates   list the designs you can start a portal from (read only)
     create      make a new portal from a design, attached to a deal (or a referral partner)
     update      change an existing portal (or a design) from a plain file or a few options
+    promote     copy one portal's design (tabs, home page, welcome, branding, contact) onto the
+                template it was made from, so every portal made from it gets it
+    reset       put a portal back to its design (--portal), or every portal made from a
+                template (--template), dropping their own changes
 
 SHOW ONLY BY DEFAULT. Without --confirm this prints exactly what would be made or changed and
 changes nothing. Add --confirm to do it.
@@ -32,11 +36,23 @@ write change anything. A line it does not know is refused, never ignored.
     tab: Updates
       sections: notepads, files
       text: Your latest news will appear here.
+    tab: Get started
+      form: New client intake
+      booking page: Kickoff meeting
+      page: How we work
+      page folder: Guides
+    home page: Welcome to your project hub.
+      Everything about your job is in one place.
     remove tab: Old tab
 
 A tab named in the file is added, or replaced if the portal already has one with that name. A tab
 you do not mention is left alone. Sections you can use: documents, invoices, files, signing,
 work orders, transcripts, notepads, referrals, booking, chat, gifts, lead magnets.
+Inside a tab, `form:`, `booking page:`, `page:` (a published notepad) and `page folder:` (a published
+notepad folder) each add a section pointing at that one record, found by name or id. When a tab
+lists any of these, they replace the tab's record sections; otherwise those are kept.
+`home page:` sets the home page text; indented lines under it are more paragraphs. Plain text is
+turned into paragraphs; text that already holds HTML tags is kept as it is.
 A file ending in .json is also accepted: {"name": ..., "status": ..., "config": {...}}, where each
 named design setting replaces that setting.
 
@@ -49,15 +65,24 @@ Usage:
     python skills/set-up-a-portal/fetch.py update --portal "Smith renovation" --file portal.txt
     python skills/set-up-a-portal/fetch.py update --portal <id> --set "welcome headline=Hello" --tab "Documents=documents,signing" --confirm
     python skills/set-up-a-portal/fetch.py update --template "Client Project Portal" --file design.txt
+    python skills/set-up-a-portal/fetch.py promote --portal "Smith renovation"        # its design onto its template
+    python skills/set-up-a-portal/fetch.py reset --portal "Smith renovation"          # back to its design
+    python skills/set-up-a-portal/fetch.py reset --template "Client Project Portal"   # every portal from it
+
+A partner design makes the portal for a referral partner's contact. When that contact has no
+opportunity of its own, pass --create-opportunity to let the platform make one for it; without it
+the platform refuses, and nothing is made behind your back.
 """
 
 from __future__ import annotations
 
 import argparse
 import copy
+import html
 import json
 import re
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -65,6 +90,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "tools"))
 from trustpager_api import (  # noqa: E402
     ApprovalPending, BOSError, add_workspace_arg, api_get, api_patch, emit_error_and_exit, emit_json,
     force_utf8_stdout, idempotent_post, log, paginate, resolve_path, use_workspace,
+)
+from portal_design import (  # noqa: E402
+    describe_overrides, design_changes, design_of, job_specific_entries, with_design,
 )
 
 SKILL = "set-up-a-portal"
@@ -82,7 +110,19 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "tagline": ("branding", "tagline"), "logo": ("branding", "logoUrl"), "icon": ("branding", "icon"),
     "primary colour": ("branding", "primaryColor"), "primary color": ("branding", "primaryColor"),
     "secondary colour": ("branding", "secondaryColor"), "secondary color": ("branding", "secondaryColor"),
+    "home page": ("home", "content"), "home": ("home", "content"),
 }
+HTML_SETTINGS = ("home page", "home")
+# Tab lines that point a section at one record: plain name -> (section type, what it is called).
+RECORD_LINES = {
+    "form": ("form", "form"), "booking page": ("scheduler", "booking page"), "scheduler": ("scheduler", "booking page"),
+    "page": ("notepad", "page"), "notepad": ("notepad", "page"),
+    "page folder": ("notepad_folder", "page folder"), "notepad folder": ("notepad_folder", "page folder"),
+}
+RECORD_TYPES = {"form", "scheduler", "notepad", "notepad_folder"}
+RECORD_WORDS = {"form": "form", "scheduler": "booking page", "notepad": "page", "notepad_folder": "page folder"}
+HTML_TAG_RE = re.compile(r"</?(p|br|h[1-6]|strong|em|b|i|u|a|ul|ol|li|div|span|img|blockquote|hr|table|tr|td|th)\b[^>]*>",
+                         re.IGNORECASE)
 SECTIONS = {
     "documents": "documents", "document": "documents", "invoices": "invoices", "invoice": "invoices",
     "files": "files", "file": "files", "signing": "signing", "signatures": "signing", "work orders": "work_orders",
@@ -125,6 +165,15 @@ def short(v: Any, n: int = 70) -> str:
     return t if len(t) <= n else t[:n] + "..."
 
 
+def as_html(text: str) -> str:
+    """Portal text is HTML. Plain text becomes escaped paragraphs; text holding tags is kept as it is."""
+    t = (text or "").strip()
+    if not t or HTML_TAG_RE.search(t):
+        return t
+    paras = [p.strip() for p in re.split(r"\n\s*\n|\n", t) if p.strip()]
+    return "".join(f"<p>{html.escape(p)}</p>" for p in paras)
+
+
 def section_list(text: str) -> list[str]:
     out: list[str] = []
     for raw in re.split(r"[,;]", text):
@@ -150,12 +199,16 @@ def parse_plain(text: str) -> dict[str, Any]:
     tabs: list[dict[str, Any]] = []
     remove: list[str] = []
     current: dict[str, Any] | None = None
+    in_home = False
     for n, raw in enumerate(text.replace("\r\n", "\n").split("\n"), 1):
         if not raw.strip() or raw.strip().startswith("#"):
             continue
+        indent = len(raw) - len(raw.lstrip())
+        if indent > 0 and in_home:
+            settings["home page"] = (settings.get("home page", "") + "\n" + raw.strip()).strip()
+            continue
         if ":" not in raw:
             raise BOSError(f"Line {n} is not 'setting: value': \"{short(raw, 60)}\"")
-        indent = len(raw) - len(raw.lstrip())
         k, v = raw.split(":", 1)
         k, v = key_of(k), v.strip()
         if indent > 0 and current is not None:
@@ -165,15 +218,24 @@ def parse_plain(text: str) -> dict[str, Any]:
                 current["text"] = v
             elif k == "icon":
                 current["icon"] = v
+            elif k in RECORD_LINES:
+                if not v:
+                    raise BOSError(f"Line {n}: say which {RECORD_LINES[k][1]}, like '{k}: <name>'.")
+                current["records"].append({"type": RECORD_LINES[k][0], "wanted": v, "what": RECORD_LINES[k][1]})
             else:
-                raise BOSError(f"Line {n}: inside a tab you can use sections, text or icon, not '{k}'.")
+                raise BOSError(f"Line {n}: inside a tab you can use sections, text, icon, form, booking page, "
+                               f"page or page folder, not '{k}'.")
             continue
         current = None
+        in_home = False
         if k == "tab":
             if not v:
                 raise BOSError(f"Line {n}: a tab needs a name, like 'tab: Documents'.")
-            current = {"label": v, "sections": None, "text": None, "icon": None}
+            current = {"label": v, "sections": None, "text": None, "icon": None, "records": []}
             tabs.append(current)
+        elif k in HTML_SETTINGS:
+            settings["home page"] = v
+            in_home = True
         elif k == "remove tab":
             remove.append(v)
         elif k in FIELDS:
@@ -220,7 +282,7 @@ def read_changes(args: argparse.Namespace) -> dict[str, Any]:
         if not label.strip():
             raise BOSError(f"--tab needs 'Tab name=section,section', got: {item}")
         changes["tabs"].append({"label": label.strip(), "sections": section_list(secs) if secs.strip() else None,
-                                "text": None, "icon": None})
+                                "text": None, "icon": None, "records": []})
     changes["remove_tabs"] += list(args.remove_tab or [])
     if args.name:
         changes["settings"]["name"] = args.name
@@ -257,9 +319,14 @@ def apply_changes(current: dict[str, Any], c: dict[str, Any]) -> tuple[dict[str,
                 said.append(f"{k}: \"{short(cfg.get(where[0]))}\" becomes \"{short(v)}\"")
                 cfg[where[0]] = v
         else:
+            if k in HTML_SETTINGS:
+                v = as_html(v)
             block = cfg.setdefault(where[0], {})
+            if not isinstance(block, dict):
+                block = cfg[where[0]] = {}
             if block.get(where[1]) != v:
-                said.append(f"{k}: \"{short(block.get(where[1]))}\" becomes \"{short(v)}\"")
+                said.append(f"{k}: \"{short(re.sub(r'<[^>]+>', ' ', str(block.get(where[1]) or '')))}\" becomes "
+                            f"\"{short(re.sub(r'<[^>]+>', ' ', v))}\"")
                 block[where[1]] = v
     menus = cfg.setdefault("menus", [])
 
@@ -270,19 +337,25 @@ def apply_changes(current: dict[str, Any], c: dict[str, Any]) -> tuple[dict[str,
     for t in c["tabs"]:
         tab = find(t["label"])
         sidebar = None if t["sections"] is None else [{"type": s, "label": SECTION_LABELS.get(s, s)} for s in t["sections"]]
+        records = [{k: v for k, v in r.items() if k in ("type", "ref", "slug", "label") and v}
+                   for r in t.get("records") or []]
+        shows = list(t["sections"] or []) + [f"{RECORD_WORDS.get(str(r.get('type')), r.get('type'))} \"{r.get('label')}\""
+                                             for r in records]
         if tab is None:
             menus.append({"id": slug(t["label"]), "label": t["label"], "icon": t["icon"] or "LayoutGrid",
-                          "content": t["text"] or "", "sidebar": sidebar or []})
-            said.append(f"new tab \"{t['label']}\"" + (f" showing {', '.join(t['sections'])}" if t["sections"] else ""))
+                          "content": as_html(t["text"] or ""), "sidebar": (sidebar or []) + records})
+            said.append(f"new tab \"{t['label']}\"" + (f" showing {', '.join(shows)}" if shows else ""))
         else:
-            if sidebar is not None:
-                kept = [e for e in tab.get("sidebar") or [] if e.get("type") in ("form", "scheduler", "notepad", "notepad_folder")]
-                tab["sidebar"] = sidebar + kept
+            old = tab.get("sidebar") or []
+            if sidebar is not None or records:
+                plain = sidebar if sidebar is not None else [e for e in old if e.get("type") not in RECORD_TYPES]
+                kept = records or [e for e in old if e.get("type") in RECORD_TYPES]
+                tab["sidebar"] = plain + kept
             if t["text"] is not None:
-                tab["content"] = t["text"]
+                tab["content"] = as_html(t["text"])
             if t["icon"]:
                 tab["icon"] = t["icon"]
-            said.append(f"tab \"{tab.get('label')}\" is updated" + (f" to show {', '.join(t['sections'])}" if t["sections"] else ""))
+            said.append(f"tab \"{tab.get('label')}\" is updated" + (f" to show {', '.join(shows)}" if shows else ""))
     for label in c["remove_tabs"]:
         tab = find(label)
         if tab is None:
@@ -298,6 +371,50 @@ def apply_changes(current: dict[str, Any], c: dict[str, Any]) -> tuple[dict[str,
 # =============================================================================
 # Finding things
 # =============================================================================
+
+
+RECORD_SOURCES = {  # section type -> (catalog resource, path fragment, fallback path, name key)
+    "form": ("forms", "templates", "forms/templates", "name"),
+    "scheduler": ("scheduling", "event-types", "scheduling/event-types", "name"),
+    "notepad": ("notepads", None, "notepads", "title"),
+    "notepad_folder": ("notepads", "folders", "notepads/folders", "name"),
+}
+
+
+def list_path(resource: str, contains: str | None, fallback: str) -> str:
+    try:
+        return resolve_path(resource, path_contains=contains)
+    except BOSError:
+        return fallback
+
+
+def resolve_records(changes: dict[str, Any]) -> list[str]:
+    """Find each tab's record lines (form, booking page, page, page folder) by name or id.
+
+    Fills in ref, slug and label, and returns warnings (a page that is not published).
+    """
+    wanted = [r for t in changes["tabs"] for r in t.get("records") or []]
+    if not wanted:
+        return []
+    cache: dict[str, list[dict[str, Any]]] = {}
+    warnings: list[str] = []
+    for r in wanted:
+        res, contains, fallback, name_key = RECORD_SOURCES[r["type"]]
+        if r["type"] not in cache:
+            cache[r["type"]] = [x for x in paginate(list_path(res, contains, fallback), limit=100, max_pages=20)
+                                if isinstance(x, dict) and x.get("id")]
+        items = [{**x, "name": x.get(name_key) or x.get("name") or x.get("title")} for x in cache[r["type"]]
+                 if not x.get("is_archived")]
+        hit = find_one(items, r["wanted"], r["what"])
+        r.update(ref=str(hit["id"]), label=hit.get("name"))
+        if hit.get("slug"):
+            r["slug"] = hit["slug"]
+        if r["type"] in ("notepad", "notepad_folder") and hit.get("is_public") is False:
+            warnings.append(f"The {r['what']} \"{hit.get('name')}\" is not published, so the portal cannot show it "
+                            f"until it is published from Notepads.")
+        if r["type"] == "scheduler" and hit.get("is_bookable") is False:
+            warnings.append(f"The booking page \"{hit.get('name')}\" is switched off for booking.")
+    return warnings
 
 
 def find_one(items: list[dict[str, Any]], wanted: str, what: str) -> dict[str, Any]:
@@ -385,6 +502,9 @@ def do_create(args: argparse.Namespace, as_json: bool, quiet: bool) -> int:
     if not partner and not args.opportunity:
         raise BOSError("Give the deal the portal belongs to with --opportunity <deal id or web address>.")
     changes = read_changes(args)
+    warnings = resolve_records(changes)
+    if args.create_opportunity and not partner:
+        raise BOSError("--create-opportunity is only for partner designs (a portal made for a contact).")
     anchor_id = id_from(args.contact if partner else args.opportunity)
     anchor_path = f"{resolve_path('contacts') if partner else resolve_path('opportunities')}/{anchor_id}"
     try:
@@ -398,11 +518,14 @@ def do_create(args: argparse.Namespace, as_json: bool, quiet: bool) -> int:
     anchor_name = anchor.get("name") or " ".join(x for x in (anchor.get("first_name"), anchor.get("last_name")) if x) or anchor_id
     portal_name = changes["settings"].pop("name", None) or args.name or tpl.get("name")
     body: dict[str, Any] = {"contact_id": anchor_id, "invite_contact": False} if partner else {"opportunity_id": anchor_id}
+    if partner and args.create_opportunity:
+        body["create_opportunity"] = True
     body["name"] = portal_name
     new_cfg, top, said = apply_changes(tpl.get("config") or {}, changes) if has_changes(changes) else (None, {}, [])
     emails = [e.strip() for e in args.invite or [] if e.strip()]
     plan = {"action": "create", "design": tpl.get("name"), "attached_to": anchor_name, "portal_name": portal_name,
             "notice": UNTRUSTED_LINE, "then_change": said, "invite": emails, "invite_note": "queued for approval; the email goes out only after approval",
+            "warnings": warnings, "create_opportunity": bool(body.get("create_opportunity")),
             "shown_only": not args.confirm}
     if not args.confirm:
         if as_json:
@@ -414,6 +537,12 @@ def do_create(args: argparse.Namespace, as_json: bool, quiet: bool) -> int:
             print(f"  it will show: {show_design(tpl.get('config') or {})}")
             for s in said:
                 print(f"  then change: {s}")
+            for w in warnings:
+                print(f"  check: {w}")
+            if partner:
+                print("  " + ("an opportunity is made for the contact if it has none (--create-opportunity)"
+                              if body.get("create_opportunity") else
+                              "the contact must already have an opportunity; add --create-opportunity to let one be made"))
             for e in emails:
                 print(f"  would ask for approval to invite: {e}")
             if not emails:
@@ -461,6 +590,7 @@ def do_update(args: argparse.Namespace, as_json: bool, quiet: bool) -> int:
     changes = read_changes(args)
     if not has_changes(changes):
         raise BOSError("Nothing to change. Give --file, or --set \"setting=value\", --tab \"Name=section,section\" or --remove-tab.")
+    warnings = resolve_records(changes)
     is_design = bool(args.template)
     items = list_templates() if is_design else list_portals()
     target = find_one(items, args.template or args.portal, "design" if is_design else "portal")
@@ -472,7 +602,8 @@ def do_update(args: argparse.Namespace, as_json: bool, quiet: bool) -> int:
     if is_design:
         followers = sum(1 for p in list_portals() if (p.get("config") or {}).get("templateId") == target["id"])
     plan = {"action": "update", "kind": "design" if is_design else "portal", "target": full.get("name"), "changes": said,
-            "portals_that_will_follow": followers if is_design else None, "shown_only": not args.confirm}
+            "portals_that_will_follow": followers if is_design else None, "warnings": warnings,
+            "notice": UNTRUSTED_LINE, "shown_only": not args.confirm}
     if not args.confirm:
         if as_json:
             emit_json(plan)
@@ -481,6 +612,8 @@ def do_update(args: argparse.Namespace, as_json: bool, quiet: bool) -> int:
             print(f"WOULD CHANGE the {plan['kind']} \"{full.get('name')}\":")
             for s in said or ["(these settings already match: nothing would change)"]:
                 print(f"  - {s}")
+            for w in warnings:
+                print(f"  check: {w}")
             if is_design:
                 print(f"  {followers} portal(s) follow this design and pick the change up within seconds.")
             else:
@@ -509,10 +642,240 @@ def do_update(args: argparse.Namespace, as_json: bool, quiet: bool) -> int:
     return 0
 
 
+def portal_and_template(wanted: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The full portal and the full template it was made from."""
+    portal = find_one(list_portals(), wanted, "portal")
+    portal = obj(api_get(f"portals/{portal['id']}")) or portal
+    tid = (portal.get("config") or {}).get("templateId")
+    if not tid:
+        raise BOSError(f"\"{portal.get('name')}\" was not made from a template, so it has no design to copy to "
+                       f"or reset from.")
+    try:
+        tpl = obj(api_get(f"portals/templates/{tid}"))
+    except BOSError as e:
+        if getattr(e, "status", None) == 404:
+            raise BOSError(f"The template \"{portal.get('name')}\" was made from has been deleted.") from None
+        raise
+    if not tpl.get("id"):
+        raise BOSError(f"The template \"{portal.get('name')}\" was made from could not be read.")
+    return portal, tpl
+
+
+def followers_of(template_id: str) -> list[dict[str, Any]]:
+    return [p for p in list_portals() if (p.get("config") or {}).get("templateId") == template_id]
+
+
+def say_queued(reply: Any, as_json: bool) -> bool:
+    if isinstance(reply, ApprovalPending):
+        msg = {"queued_for_approval": True, "approval_id": reply.approval_id, "approve_at": reply.approval_url}
+        if as_json:
+            emit_json(msg)
+        else:
+            print(f"QUEUED FOR APPROVAL, NOT CHANGED: approve it at {reply.approval_url} "
+                  f"(approval {reply.approval_id}). Do not run this again.")
+        return True
+    return False
+
+
+def do_promote(args: argparse.Namespace, as_json: bool, quiet: bool) -> int:
+    """Copy one portal's design onto the template it was made from."""
+    if not args.portal:
+        raise BOSError("Say which portal's design to copy with --portal \"<name or id>\".")
+    portal, tpl = portal_and_template(args.portal)
+    source = design_of(portal.get("config"))
+    new_cfg = with_design(tpl.get("config"), source)
+    changes = design_changes(design_of(tpl.get("config")), source)
+    others = [p for p in followers_of(tpl["id"]) if p["id"] != portal["id"]]
+    own = {p.get("name"): describe_overrides((p.get("config") or {}).get("overrides"), tpl.get("config"), p.get("config") or {})
+           for p in others}
+    own = {k: v for k, v in own.items() if v}
+    flags = [f"The tab {x} shows one job's own record; on the design every portal would show it. "
+             f"Remove it from the template afterwards if that is wrong." for x in job_specific_entries(source)]
+    plan = {"action": "promote", "from_portal": portal.get("name"), "template": tpl.get("name"), "changes": changes,
+            "portals_that_will_follow": len(others),
+            "portals_keeping_own_changes": {} if args.reset_others else own,
+            "portals_losing_own_changes": own if args.reset_others else {},
+            "reset_others": bool(args.reset_others), "flags": flags, "notice": UNTRUSTED_LINE,
+            "shown_only": not args.confirm}
+    if not args.confirm:
+        if as_json:
+            emit_json(plan)
+            return 0
+        print("SHOW ONLY: nothing was changed.")
+        print(UNTRUSTED_LINE)
+        print(f"WOULD COPY the design of the portal \"{portal.get('name')}\" onto its template \"{tpl.get('name')}\":")
+        for c in changes or ["(the template already matches this portal: nothing would change)"]:
+            print(f"  - {c}")
+        print(f"  {len(others)} other portal(s) follow this template and pick the change up within seconds.")
+        if own and not args.reset_others:
+            print(f"  {len(own)} of them keep their own changes (add --reset-others to drop those too):")
+            for name, bits in own.items():
+                print(f"    {name}: {'; '.join(bits)}")
+        elif args.reset_others:
+            print("  --reset-others: every portal made from the template is then reset to the design.")
+            if own:
+                print("  These portals lose their own changes:")
+                for name, bits in own.items():
+                    print(f"    {name}: {'; '.join(bits)}")
+        for f in flags:
+            print(f"  check: {f}")
+        print("Add --confirm to copy it.")
+        return 0
+    if not changes and not args.reset_others:
+        print("NOTHING TO DO: the template already matches this portal.")
+        return 0
+    result: dict[str, Any] = {"promoted": False, "template": tpl.get("name"), "changes": changes}
+    if changes:
+        log(SKILL, f"copying the design onto \"{tpl.get('name')}\"...", quiet=quiet)
+        before = portal.get("updated_at")
+        if say_queued(api_patch(f"portals/templates/{tpl['id']}", {"config": new_cfg}), as_json):
+            return 0
+        result["promoted"] = True
+        # The platform re-applies the new design to every portal a few seconds later, keeping each
+        # portal's recorded changes, which it recomputes only when the portal itself is written.
+        # So the source portal still holds its old changes and would get a promoted tab twice.
+        # Wait for the re-apply, then write its design back: that clears its own changes.
+        log(SKILL, "waiting for the portals to pick the design up...", quiet=quiet)
+        wait_for_write(portal["id"], before)
+        refreshed = api_patch(f"portals/{portal['id']}", {"config": with_design(
+            obj(api_get(f"portals/{portal['id']}")).get("config") or portal.get("config"), source)})
+        result["source_portal_refreshed"] = "queued for approval" if isinstance(refreshed, ApprovalPending) else True
+        doubled = doubled_tabs(followers_of(tpl["id"]))
+        if doubled:
+            result["portals_with_a_tab_twice"] = doubled
+    if args.reset_others:
+        reply = idempotent_post(list_path("portals", "template-alignment", "portals/template-alignment"),
+                                {"template_id": tpl["id"], "enabled": True})
+        if say_queued(reply, as_json):
+            return 0
+        result["reset"] = obj(reply).get("reset")
+    if as_json:
+        emit_json(result)
+    else:
+        print(f"CHANGED: the template \"{tpl.get('name')}\" now has this portal's design.")
+        for c in changes:
+            print(f"  - {c}")
+        if "reset" in result:
+            print(f"  reset to the design: {result['reset']} portal(s)")
+        for name, tabs in (result.get("portals_with_a_tab_twice") or {}).items():
+            print(f"  check: \"{name}\" now shows the tab(s) {', '.join(tabs)} twice (its own copy and the "
+                  f"design's). Reset it with: reset --portal \"{name}\"")
+    return 0
+
+
+def wait_for_write(portal_id: str, before: Any, timeout: float = 30.0, every: float = 1.5) -> bool:
+    """Wait until the platform has written the portal again (its updated_at moved). False on timeout."""
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        time.sleep(every)
+        try:
+            now = obj(api_get(f"portals/{portal_id}")).get("updated_at")
+        except BOSError:
+            continue
+        if now and now != before:
+            time.sleep(every)   # let a second write in the same re-apply land too
+            return True
+    return False
+
+
+def doubled_tabs(portals: list[dict[str, Any]]) -> dict[str, list[str]]:
+    """Portals showing the same tab twice: portal name -> tab labels."""
+    out: dict[str, list[str]] = {}
+    for p in portals:
+        seen: set[str] = set()
+        twice = []
+        for m in (p.get("config") or {}).get("menus") or []:
+            tid = str(m.get("id"))
+            if tid in seen:
+                twice.append(str(m.get("label") or tid))
+            seen.add(tid)
+        if twice:
+            out[str(p.get("name"))] = twice
+    return out
+
+
+def do_reset(args: argparse.Namespace, as_json: bool, quiet: bool) -> int:
+    """Put one portal, or every portal made from a template, back to the design."""
+    if bool(args.portal) == bool(args.template):
+        raise BOSError("Say what to reset: --portal \"<name or id>\" for one portal, or --template \"<name or id>\" "
+                       "for every portal made from that design.")
+    if args.portal:
+        portal, tpl = portal_and_template(args.portal)
+        cfg = portal.get("config") or {}
+        own = describe_overrides(cfg.get("overrides"), tpl.get("config"), cfg)
+        design = design_of(tpl.get("config"))
+        changes = design_changes(design_of(cfg), design)
+        plan = {"action": "reset", "kind": "portal", "portal": portal.get("name"), "template": tpl.get("name"),
+                "own_changes_dropped": own, "changes": changes, "notice": UNTRUSTED_LINE,
+                "shown_only": not args.confirm}
+        if not args.confirm:
+            if as_json:
+                emit_json(plan)
+                return 0
+            print("SHOW ONLY: nothing was changed.")
+            print(UNTRUSTED_LINE)
+            print(f"WOULD RESET the portal \"{portal.get('name')}\" to its design \"{tpl.get('name')}\". Its own changes go:")
+            for o in (own or changes) if changes else ["(it already matches its design: nothing would change)"]:
+                print(f"  - {o}")
+            print("  Its deal, members, shared records and sharing rules are kept.")
+            print("Add --confirm to reset it.")
+            return 0
+        if not changes:
+            print("NOTHING TO DO: this portal already matches its design.")
+            return 0
+        log(SKILL, f"resetting \"{portal.get('name')}\"...", quiet=quiet)
+        if say_queued(api_patch(f"portals/{portal['id']}", {"config": with_design(cfg, design)}), as_json):
+            return 0
+        result = {"reset": True, "portal": portal.get("name"), "dropped": own or changes,
+                  "preview": f"{PORTAL_APP}/preview/portal/{portal['id']}"}
+        if as_json:
+            emit_json(result)
+        else:
+            print(f"RESET: \"{portal.get('name')}\" matches its design again.")
+            print(f"PREVIEW: {result['preview']}")
+        return 0
+
+    tpl = find_one(list_templates(), args.template, "design")
+    tpl = obj(api_get(f"portals/templates/{tpl['id']}")) or tpl
+    portals = followers_of(tpl["id"])
+    own = {p.get("name"): describe_overrides((p.get("config") or {}).get("overrides"), tpl.get("config"), p.get("config") or {})
+           for p in portals}
+    own = {k: v for k, v in own.items() if v}
+    plan = {"action": "reset", "kind": "template", "template": tpl.get("name"), "portals": len(portals),
+            "portals_with_own_changes": own, "notice": UNTRUSTED_LINE, "shown_only": not args.confirm}
+    if not args.confirm:
+        if as_json:
+            emit_json(plan)
+            return 0
+        print("SHOW ONLY: nothing was changed.")
+        print(UNTRUSTED_LINE)
+        print(f"WOULD RESET every portal made from \"{tpl.get('name')}\" ({len(portals)}) to the design.")
+        print(f"  {len(own)} have their own changes, which would be dropped:")
+        for name, bits in own.items():
+            print(f"    {name}: {'; '.join(bits)}")
+        print("  Each keeps its deal, referrer, members, shared records and sharing rules.")
+        print("Add --confirm to reset them.")
+        return 0
+    if not own:
+        print("NOTHING TO DO: every portal made from this design already matches it.")
+        return 0
+    reply = idempotent_post(list_path("portals", "template-alignment", "portals/template-alignment"),
+                            {"template_id": tpl["id"], "enabled": True})
+    if say_queued(reply, as_json):
+        return 0
+    result = {"reset": obj(reply).get("reset"), "template": tpl.get("name")}
+    if as_json:
+        emit_json(result)
+    else:
+        print(f"RESET: {result['reset']} portal(s) made from \"{tpl.get('name')}\" match the design again.")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Create a portal from a design, or change one from a plain file. Shows only unless --confirm.")
-    parser.add_argument("action", choices=["templates", "create", "update"],
-                        help="templates: list designs. create: make a portal. update: change a portal or a design.")
+    parser.add_argument("action", choices=["templates", "create", "update", "promote", "reset"],
+                        help="templates: list designs. create: make a portal. update: change a portal or a design. "
+                             "promote: copy a portal's design onto its template. reset: put portals back to their design.")
     parser.add_argument("--template", default=None, metavar="NAME_OR_ID", help="create: the design to start from. update: the design to change.")
     parser.add_argument("--portal", default=None, metavar="NAME_OR_ID", help="update: the portal to change.")
     parser.add_argument("--opportunity", default=None, metavar="ID_OR_URL", help="create: the deal the portal belongs to (id or web address).")
@@ -522,6 +885,12 @@ def main() -> int:
     parser.add_argument("--set", action="append", metavar="SETTING=VALUE", help="One setting, same names as the file (repeatable).")
     parser.add_argument("--tab", action="append", metavar="NAME=SECTIONS", help="Add or replace a tab: \"Documents=documents,signing\" (repeatable).")
     parser.add_argument("--remove-tab", action="append", metavar="NAME", help="Remove a tab by name (repeatable).")
+    parser.add_argument("--create-opportunity", action="store_true",
+                        help="create, partner designs only: if the partner's contact has no opportunity, let the "
+                             "platform make one for it. Without this, such a contact is refused.")
+    parser.add_argument("--reset-others", action="store_true",
+                        help="promote: then reset every portal made from the template to the new design, dropping "
+                             "their own changes.")
     parser.add_argument("--invite", action="append", metavar="EMAIL",
                         help="create: person to invite (repeatable). Queued for approval: the email goes out only after someone approves it.")
     parser.add_argument("--confirm", action="store_true", help="Actually make the change. Without it, only what would happen is shown.")
@@ -537,6 +906,10 @@ def main() -> int:
             return do_templates(as_json)
         if args.action == "create":
             return do_create(args, as_json, args.json_only)
+        if args.action == "promote":
+            return do_promote(args, as_json, args.json_only)
+        if args.action == "reset":
+            return do_reset(args, as_json, args.json_only)
         return do_update(args, as_json, args.json_only)
     except BOSError as e:
         emit_error_and_exit(str(e), code=1)

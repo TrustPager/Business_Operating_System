@@ -15,7 +15,9 @@
   "--tab",
   "Updates=notepads,files",
   "--invite",
-  "demo+kit@mail.trustpager.net"
+  "demo+kit@mail.trustpager.net",
+  "--set",
+  "home page=Welcome. Everything about your job is in one place."
  ],
  "catalog": {
   "resources": [

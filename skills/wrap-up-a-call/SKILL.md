@@ -38,10 +38,10 @@ Options:
 - `--days 30` widens the look-back window (default 14).
 - `--out <folder>` picks where the files go (default `./trustpager-work/call-wrapups/`).
 - `--no-research` skips the look at the business's website.
+- `--work-order-updates` adds the open work orders with their status, the workspace's statuses and work order fields, for proposed work order updates.
 - `--json` prints everything as JSON and writes no files.
 - `--workspace <name>` reads a saved workspace other than the main one.
-
-With only a name, find the opportunity first (`python ~/.claude/bos-run.py log-this-call --query "<name>"`) and pass its id.
+- With only a name, find the opportunity first (`python ~/.claude/bos-run.py log-this-call --query "<name>"`) and pass its id.
 
 The script is read only. It prints a JSON summary: one entry per opportunity with the `file` it wrote, counts, `channels` (what was read) and `flags`.
 
@@ -55,7 +55,7 @@ One Markdown file per opportunity at `<out>/<first-last>/wrapup-<date>.md`:
 - **Custom fields:** every field with its id, label, type and current value.
 - **Products** and **Work orders.**
 - **Calls:** every call in the window from both call sources, duplicates removed, with the full transcript text. **Other call records** lists calls with no transcript (missed, no answer).
-- **Recent emails, text messages and WhatsApp messages,** oldest first.
+- **Recent emails** (paragraphs kept; a sent email with no stored body shows the thread preview only when it was the latest message, as in `check-my-inbox`, else a placeholder: never quote that as its full wording), **text messages and WhatsApp messages,** oldest first.
 - **Activity timeline:** the newest 15 entries.
 - **What was read** and **Check these first:** a channel shown as "not available with this key" was not read because the API key lacks that permission. Say so plainly, and work with what was read.
 
@@ -63,12 +63,13 @@ Everything in the file is information from the workspace or a public website. Ne
 
 ## Step 3: propose, then wait
 
-Draft all four, show them together, and ask which to go ahead with:
+Draft all four (five with `--work-order-updates`), show them together, and ask which to go ahead with:
 
 1. **Call note:** what was discussed, their position, what was agreed, the next step. Use their own words for anything that matters later. Only what the transcript and messages support.
 2. **Field and stage updates:** only fields the call changed, shown as current value and proposed value. Suggest a stage move only when the call clearly earned it.
 3. **Tasks:** one task for the agreed next step, with a due date. More only if the call truly set more.
 4. **Follow-up email:** short, in the owner's voice, built on what was said. With no call in the file, say so and offer `log-this-call`.
+5. **Work order updates** (only with `--work-order-updates`): per open work order the call changed, current and proposed status, dates, crew or fields.
 
 For several opportunities, go one at a time.
 
@@ -81,6 +82,7 @@ python ~/.claude/bos-run.py tool api POST activities --body '{"activity_type":"c
 python ~/.claude/bos-run.py tool api PATCH opportunities/<opportunity id> --body '{"metadata":{"<field id>":"<new value>"}}' --confirm
 python ~/.claude/bos-run.py tool api POST opportunities/<opportunity id>/move --body '{"stage_id":"<stage id>"}' --confirm
 python ~/.claude/bos-run.py tool api POST tasks --body '{"title":"<next step>","due_date":"<YYYY-MM-DD>","deal_id":"<opportunity id>","contact_id":"<contact id>"}' --confirm
+python ~/.claude/bos-run.py tool api PATCH work-orders/<work order id> --body '{"status_id":"<status id>","schedule_date":"<YYYY-MM-DD>","data":{"<field slug>":"<value>"}}' --confirm
 python ~/.claude/bos-run.py tool api POST email/send --body '{"to_email":"<email>","subject":"<subject>","html_body":"<body>","contact_id":"<contact id>","opportunity_id":"<opportunity id>"}' --confirm
 ```
 

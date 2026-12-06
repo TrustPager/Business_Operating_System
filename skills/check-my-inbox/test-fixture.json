@@ -1,7 +1,7 @@
 {
-  "_doc": "Offline fixture for check-my-inbox: 2 threads, 3 messages, made-up data only. The inline catalog means the test needs no network. --no-save keeps the test from writing a CSV, and the long --days window keeps the fixed dates below inside the window.",
+  "_doc": "Offline fixture for check-my-inbox: 2 threads, 3 messages, made-up data only. The inline catalog means the test needs no network. --no-save keeps the test from writing a CSV, and the long --days window keeps the fixed dates below inside the window. The two --group options sort the emails into Sales, Jobs and Other.",
 
-  "args": ["--json", "--no-save", "--days", "3650"],
+  "args": ["--json", "--no-save", "--days", "3650", "--group", "Sales=Sales", "--group", "Jobs=Jobs,Installs"],
 
   "catalog": {
     "resources": [
@@ -19,6 +19,13 @@
           {"method": "GET", "path": "/opportunities"},
           {"method": "GET", "path": "/opportunities/:opportunity_id"},
           {"method": "GET", "path": "/opportunities/:opportunity_id/activities"}
+        ]
+      },
+      {
+        "id": "pipelines",
+        "endpoints": [
+          {"method": "GET", "path": "/pipelines"},
+          {"method": "GET", "path": "/pipelines/:pipeline_id"}
         ]
       }
     ]
@@ -134,6 +141,14 @@
           }
         ]
       }
+    },
+
+    "pipelines": {
+      "data": [
+        {"id": "pipeline-1", "name": "Sales"},
+        {"id": "pipeline-2", "name": "Jobs"}
+      ],
+      "pagination": {"has_more": false}
     }
   }
 }

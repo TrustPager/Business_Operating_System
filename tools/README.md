@@ -82,6 +82,8 @@ Each one shows what it would do first and changes nothing without `--confirm`.
 
 The default install is `skills/` plus the tools in this folder. The optional extras pack lives in `extras/`: `extras/skills/` (video, social content, ads, general coaching), `extras/tools/` (tools only those skills use) and `extras/studio/` (the render studios). `skill_paths.py` is the one place that knows this layout: `run.py`, `test-skill.py`, `registry-generator.py`, `export-capabilities.py` and `setup.py` all find skills through it or the same two folders, default first, then extras.
 
+Shared helpers the workflow scripts import (not run on their own): `email_text.py` (how an email's body is read: the latest sent email gets the thread preview, otherwise the HTML body as text, paragraphs kept; used by check-my-inbox and wrap-up-a-call), `portal_design.py` (a portal's own changes from its design, used by set-up-a-portal and check-my-portals), `help_markdown.py` (help article to Markdown, used by update-docs) and `regional.py`.
+
 | When you want to… | Run |
 |---|---|
 | Find where a channel's views stepped up (extras: YouTube research) | `python ~/.claude/bos-run.py tool channel_breakdown <dump.jsonl>` (file: `extras/tools/channel_breakdown.py`) |

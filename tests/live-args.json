@@ -1,17 +1,101 @@
 {
-  "audit-my-automations": {"time_limit": 1500},
-  "log-this-call": {"args": ["--query", "{contact_name}"]},
-  "send-email": {"args": ["{opportunity_id}"]},
-  "show-me-how": {"args": ["--query", "send an invoice"]},
-  "why-didnt-it-fire": {"args": ["{automation_id}"]},
-  "prep-for-call": {"args": ["{opportunity_id}"]},
-  "wrap-up-a-call": {"args": ["{opportunity_id}", "--no-research"]},
-  "check-my-inbox": {"args": ["--days", "3"]},
-  "who-to-call-back": {"args": ["--limit", "10", "--max-checked", "20"], "time_limit": 900},
-  "pipeline-status": {"args": ["--max-pipelines", "3", "--max-opportunities", "300"], "time_limit": 900},
-  "turn-quote-into-job": {"args": ["--line", "Example item x 1 @ 10", "--name", "Live check quote (never created)", "--no-contact"]},
-  "send-email-blast": {"args": ["audiences"]},
-  "wire-nurture-sequence": {"args": ["list"]},
-  "set-up-a-portal": {"args": ["templates"]},
-  "research-my-keywords": {"args": ["--seeds", "plumber"]}
+  "audit-my-automations": {
+    "time_limit": 1500
+  },
+  "log-this-call": {
+    "args": [
+      "--query",
+      "{contact_name}"
+    ]
+  },
+  "send-email": {
+    "args": [
+      "{opportunity_id}"
+    ]
+  },
+  "show-me-how": {
+    "args": [
+      "--query",
+      "send an invoice"
+    ]
+  },
+  "why-didnt-it-fire": {
+    "args": [
+      "{automation_id}"
+    ]
+  },
+  "prep-for-call": {
+    "args": [
+      "{opportunity_id}",
+      "--brief-scaffold",
+      "--out",
+      "prep"
+    ]
+  },
+  "wrap-up-a-call": {
+    "args": [
+      "{opportunity_id}",
+      "--no-research",
+      "--work-order-updates"
+    ]
+  },
+  "check-my-inbox": {
+    "args": [
+      "--days",
+      "3",
+      "--group",
+      "Main={pipeline_name}"
+    ]
+  },
+  "who-to-call-back": {
+    "args": [
+      "--limit",
+      "10",
+      "--max-checked",
+      "20"
+    ],
+    "time_limit": 900
+  },
+  "pipeline-status": {
+    "args": [
+      "--max-pipelines",
+      "3",
+      "--max-opportunities",
+      "300"
+    ],
+    "time_limit": 900
+  },
+  "turn-quote-into-job": {
+    "args": [
+      "--line",
+      "Example item x 1 @ 10",
+      "--name",
+      "Live check quote (never created)",
+      "--no-contact",
+      "--allow-custom-lines",
+      "--wo",
+      "Live check quote (never created):end_date=2030-01-01"
+    ]
+  },
+  "send-email-blast": {
+    "args": [
+      "audiences"
+    ]
+  },
+  "wire-nurture-sequence": {
+    "args": [
+      "list"
+    ]
+  },
+  "set-up-a-portal": {
+    "args": [
+      "templates"
+    ]
+  },
+  "research-my-keywords": {
+    "args": [
+      "--seeds",
+      "plumber"
+    ]
+  }
 }
