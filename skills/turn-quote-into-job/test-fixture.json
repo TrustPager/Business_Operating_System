@@ -1,12 +1,29 @@
 {
- "_doc": "Fixture for turn-quote-into-job (show only, new opportunity). Line 3 is not in the catalogue and gets a did-you-mean; work orders group by trade. Made-up data only.",
+ "_doc": "Fixture for turn-quote-into-job (show only, new opportunity). Line 3 is not in the catalogue and, with --allow-custom-lines, becomes a custom line carried by the 'Custom item' product; work orders group by trade. --field sets a custom field, --assign and --assign-to pick the crew, --wo sets a due date, a work order field and a dependency. Made-up data only.",
  "args": [
   "--lines-json",
   "[{\"product\": \"Basin mixer\", \"quantity\": 1, \"unit_price\": 170, \"trade\": \"Plumbing\", \"stage\": \"Rough-in\"}, {\"product\": \"Labour hour\", \"quantity\": 8, \"trade\": \"Plumbing\", \"stage\": \"Rough-in\"}, {\"product\": \"Wall tiles m2\", \"quantity\": 12, \"unit_price\": 55, \"trade\": \"Tiling\", \"stage\": \"Finish\"}, {\"sku\": \"LAB\", \"quantity\": 2, \"description\": \"Grout and seal\", \"trade\": \"Tiling\", \"stage\": \"Finish\"}]",
   "--name",
   "Example bathroom",
   "--contact",
-  "jo@example.com"
+  "jo@example.com",
+  "--allow-custom-lines",
+  "--field",
+  "Budget=25000",
+  "--field",
+  "finance_status=cash",
+  "--assign-to",
+  "33333333-3333-4333-8333-333333333333",
+  "--assign",
+  "Plumbing=sam@example.com",
+  "--wo",
+  "Plumbing:end_date=2026-12-20",
+  "--wo",
+  "Plumbing:Priority=high",
+  "--wo",
+  "Tiling:depends_on=Plumbing",
+  "--wo",
+  "Tiling:status=Scheduled"
  ],
  "catalog": {
   "resources": [
@@ -107,6 +124,28 @@
       "path": "/work-order-templates"
      }
     ]
+   },
+   {
+    "id": "company",
+    "endpoints": [
+     {
+      "method": "GET",
+      "path": "/our-company/users"
+     },
+     {
+      "method": "GET",
+      "path": "/our-company/crm-settings"
+     }
+    ]
+   },
+   {
+    "id": "job-costing",
+    "endpoints": [
+     {
+      "method": "POST",
+      "path": "/work-orders/:work_order_id/dependencies"
+     }
+    ]
    }
   ]
  },
@@ -132,6 +171,13 @@
      "name": "Wall tiles (per m2)",
      "sku": "TL-1",
      "price": 60,
+     "is_active": true
+    },
+    {
+     "id": "p-9",
+     "name": "Custom item",
+     "sku": "CUSTOM",
+     "price": 0,
      "is_active": true
     }
    ],
@@ -219,6 +265,17 @@
      "type": "textarea",
      "required": false,
      "is_title": false
+    },
+    {
+     "id": "f-3",
+     "slug": "priority",
+     "label": "Priority",
+     "type": "select",
+     "options": [
+      "Low",
+      "High"
+     ],
+     "required": false
     }
    ]
   },
@@ -235,6 +292,12 @@
      "label": "Complete",
      "position": 2,
      "is_closed": true
+    },
+    {
+     "id": "st-9",
+     "label": "Scheduled",
+     "position": 5,
+     "is_closed": false
     }
    ]
   },
@@ -248,6 +311,41 @@
     "has_more": false,
     "next_cursor": null,
     "total": 0
+   }
+  },
+  "our-company/users": {
+   "data": [
+    {
+     "id": "m-1",
+     "user_id": "22222222-2222-4222-8222-222222222222",
+     "users": {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "email": "sam@example.com",
+      "full_name": "Sam Example"
+     }
+    }
+   ]
+  },
+  "our-company/crm-settings": {
+   "data": {
+    "custom_fields": {
+     "deal": [
+      {
+       "id": "budget",
+       "label": "Budget",
+       "type": "number"
+      },
+      {
+       "id": "finance_status",
+       "label": "Finance status",
+       "type": "dropdown",
+       "options": [
+        "Cash",
+        "Pre-approved"
+       ]
+      }
+     ]
+    }
    }
   }
  }

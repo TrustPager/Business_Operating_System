@@ -79,7 +79,7 @@ Follow-ups, missed-call recovery, turning a call into notes and next steps, and 
 - **Set Up A Routine**: Turn a recurring job into something your system runs on its own
 - **Sweep My Day**: Get a morning briefing of everything that needs your attention today across deals, tasks, and messages.
 - **Test Form**: Safely test a form or client portal before any real customer sees it, confirming answers land on the record.
-- **Turn Quote Into Job**: Take a quote (a CSV or JSON of products, quantities and prices, or the lines of an earlier job) and put it on an opportunity, then raise the work orders the job needs, one per trade, stage or line
+- **Turn Quote Into Job**: Take a quote (a CSV or JSON of products, quantities and prices, or the lines of an earlier job) and put it on an opportunity, then raise the work orders the job needs, one per trade, stage or line, with who does each and its details
 - **Who To Call Back**: Build a call sheet of old leads worth ringing again
 - **Why Didn't It Fire**: Find the one real reason an automation did not do what you expected, plus the fix.
 - **Wire Nurture Sequence**: Push an approved set of follow-up drafts live in the right order so the sequence runs on its own.

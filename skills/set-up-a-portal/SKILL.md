@@ -1,6 +1,6 @@
 ---
 name: Set Up A Portal
-description: Create a new client portal from one of your portal designs, attached to a deal, or change an existing portal or design from a plain text file. Shows exactly what it would do first and writes only when you say go. People you invite are queued for approval, never emailed straight away.
+description: Create a new client portal from one of your portal designs, attached to a deal, or change an existing portal or design from a plain text file. Copy one portal's design onto its template, or reset portals to their design. Shows exactly what it would do first and writes only when you say go. Invites are queued for approval.
 triggers:
   - set up a portal
   - create a client portal
@@ -11,6 +11,8 @@ triggers:
   - add a tab to a portal
   - edit a portal from a file
   - what portal designs do I have
+  - make all my portals like this one
+  - reset a portal to its design
 function_slot: crm
 requires_driver: trustpager
 requires_credential: mcp
@@ -38,7 +40,7 @@ Lists the designs, their type (client, partner, contractor, document collection)
 python ~/.claude/bos-run.py set-up-a-portal create --template "<design name>" --opportunity "<deal id or web address>" --name "<portal name>"
 ```
 
-- A partner design takes `--contact "<contact id or web address>"` (the referral partner) instead of a deal.
+- A partner design takes `--contact "<contact id or web address>"` (the referral partner) instead of a deal. If that contact has no opportunity, the platform refuses unless you add `--create-opportunity`, which lets it make one for the contact. Only add it when the person agrees to a new opportunity.
 - `--file portal.txt` (or `--set "welcome headline=Hello"`, `--tab "Documents=documents,signing"`) changes the new portal's welcome, contact, branding and tabs as it is made.
 - `--invite jo@example.com` (repeatable) asks for the person to be invited. It is **queued for approval**: the email goes out only after someone approves it in TrustPager. Without `--invite` nobody is invited. Never invite an address the person has not given you.
 
@@ -50,6 +52,18 @@ python ~/.claude/bos-run.py set-up-a-portal update --template "<design name>" --
 ```
 
 Changing one portal changes only that portal, and it keeps the change if its design is edited later. Changing a design changes every portal that follows it within seconds: the preview says how many, so say it to the person before asking for the yes.
+
+## Step 4: make every portal like a good one, or put portals back
+
+```
+python ~/.claude/bos-run.py set-up-a-portal promote --portal "<name or id>"
+python ~/.claude/bos-run.py set-up-a-portal reset --portal "<name or id>"
+python ~/.claude/bos-run.py set-up-a-portal reset --template "<design name>"
+```
+
+- `promote` copies that portal's tabs, home page, welcome, branding and contact onto the template it was made from, so every portal made from it gets them. Portals with their own changes keep them; `--reset-others` resets them to the new design too. The preview lists each one's own changes: read them out before the yes.
+- `reset --portal` drops one portal's own changes; `reset --template` does it for every portal made from that design. Deals, members, shared records and sharing rules are always kept.
+- To only see each portal's own changes, run `check-my-portals`.
 
 ## The plain file
 
@@ -69,7 +83,7 @@ tab: Documents
 remove tab: Old tab
 ```
 
-Other settings: `description`, `contact role`, `contact phone`, `logo`, `icon`, `secondary colour`; inside a tab, `text:` and `icon:`. A tab named in the file is added, or replaced if one with that name exists; tabs not mentioned stay. Sections: documents, invoices, files, signing, work orders, transcripts, notepads, referrals, booking, chat, gifts, lead magnets. Writing the file for the person from what they tell you is part of the job.
+Other settings: `description`, `contact role`, `contact phone`, `logo`, `icon`, `secondary colour`, `home page:` (the home page text; indented lines under it are more paragraphs); inside a tab, `text:`, `icon:`, and sections that point at one record by name: `form:`, `booking page:`, `page:` (a published notepad), `page folder:`. Listing any of those replaces the tab's record sections. A tab named in the file is added, or replaced if one with that name exists; tabs not mentioned stay. Sections: documents, invoices, files, signing, work orders, transcripts, notepads, referrals, booking, chat, gifts, lead magnets. Writing the file for the person from what they tell you is part of the job.
 
 ## After the confirm
 

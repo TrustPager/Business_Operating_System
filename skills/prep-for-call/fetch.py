@@ -10,13 +10,17 @@ History that was never linked to the contact still shows up, and is marked.
 
 Usage:
     python skills/prep-for-call/fetch.py <opportunity id | CRM address | name, email or phone>
-    python skills/prep-for-call/fetch.py "Jo Nguyen" --out ./notes/jo
+    python skills/prep-for-call/fetch.py "Jo Nguyen" --out ./notes       # writes ./notes/jo-nguyen/
+    python skills/prep-for-call/fetch.py <id> --brief-scaffold            # adds the brief headings
     python skills/prep-for-call/fetch.py <id> --json          # print JSON, write no files
     python skills/prep-for-call/fetch.py <id> --workspace NAME
 
-Output: dossier.md and timeline.md in --out (default
-./trustpager-work/call-prep/<first-last>/ under the current folder), plus a
-short summary on stdout. With --json the whole dossier is printed as JSON
+Output: dossier.md and timeline.md in the person's own folder, <out>/<first-last>/
+(default <out> is ./trustpager-work/call-prep under the current folder, the same
+shape as wrap-up-a-call), plus a short summary on stdout. A --out that already
+ends in the person's folder name is used as it is, so older commands keep working.
+--brief-scaffold adds three headings to the end of the dossier for the brief:
+Verified facts, Unknown: do not assume, Next move: intent and angle. With --json the whole dossier is printed as JSON
 instead (shape at the bottom of this file).
 
 When free text matches several opportunities, the candidates are printed and
@@ -801,13 +805,45 @@ def _choice_message(d: dict[str, Any]) -> str:
             f"again with the contact id of the one you want (the first column above).")
 
 
+DEFAULT_OUT = Path("trustpager-work") / "call-prep"
+
+BRIEF_SCAFFOLD = [
+    "---", "",
+    "## Brief scaffold (fill in from the dossier above, nothing else)", "",
+    "### Verified facts", "",
+    "- To fill: only what the dossier shows, each with where it came from (a call, an email, a field).", "",
+    "### Unknown: do not assume", "",
+    "- To fill: what the record does not show and must be asked or checked, never guessed.", "",
+    "### Next move: intent and angle", "",
+    "- Intent: the one outcome to drive on this call.",
+    "- Angle: how to open and frame it, tied to something in the record.", "",
+]
+
+
+def output_folder(out: str | None, slug: str, cwd: Path | None = None) -> Path:
+    """Where the dossier goes: <out>/<slug>/, or <out> itself when it already ends in <slug>.
+
+    --out names a parent folder (like wrap-up-a-call), and each person gets their own
+    subfolder inside it. A folder that already ends in the person's folder name is the
+    older form of the option and is used as it is.
+    """
+    base = Path(out).expanduser() if out else (cwd or Path.cwd()) / DEFAULT_OUT
+    if out and base.name.lower() == slug.lower():
+        return base
+    return base / slug
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build a call prep dossier for one person (read only).")
     parser.add_argument("who", help="An opportunity id, a CRM web address containing one, "
                                     "or a name, email or phone number.")
     parser.add_argument("--out", default=None, metavar="FOLDER",
-                        help="Folder for dossier.md and timeline.md "
-                             "(default: ./trustpager-work/call-prep/<first-last>/).")
+                        help="Parent folder: the files go in <FOLDER>/<first-last>/ (default "
+                             "./trustpager-work/call-prep). A folder already ending in the "
+                             "person's name is used as it is.")
+    parser.add_argument("--brief-scaffold", action="store_true",
+                        help="Add the brief headings to the end of dossier.md: Verified facts, "
+                             "Unknown: do not assume, Next move: intent and angle.")
     parser.add_argument("--json", action="store_true",
                         help="Print the whole dossier as JSON and write no files.")
     parser.add_argument("--json-only", action="store_true",
@@ -838,13 +874,18 @@ def main() -> int:
         emit_error_and_exit(dossier["message"], code=EXIT_NEEDS_CHOICE)
 
     if as_json:
+        if args.brief_scaffold:
+            dossier["brief_scaffold"] = ["Verified facts", "Unknown: do not assume", "Next move: intent and angle"]
         emit_json(dossier)
         return 0
 
-    folder = Path(args.out) if args.out else Path.cwd() / "trustpager-work" / "call-prep" / dossier["slug"]
+    folder = output_folder(args.out, dossier["slug"])
+    text = render_dossier(dossier)
+    if args.brief_scaffold:
+        text = text.rstrip("\n") + "\n\n" + "\n".join(BRIEF_SCAFFOLD)
     try:
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "dossier.md").write_text(render_dossier(dossier), encoding="utf-8")
+        (folder / "dossier.md").write_text(text, encoding="utf-8")
         (folder / "timeline.md").write_text(render_timeline(dossier), encoding="utf-8")
     except OSError as e:
         emit_error_and_exit(f"Could not write the dossier to {folder}: {e}", code=1)
