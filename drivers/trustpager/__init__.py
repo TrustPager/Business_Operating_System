@@ -265,13 +265,16 @@ def api_delete(path: str, body: dict[str, Any] | None = None, **params: Any) -> 
 
 def idempotent_post(path: str, body: dict[str, Any] | None = None,
                     idempotency_key: str | None = None,
+                    timeout: int = DEFAULT_TIMEOUT_SECONDS,
                     **params: Any) -> dict[str, Any] | ApprovalPending:
     """POST with an Idempotency-Key header to prevent duplicate writes on retry.
 
     The key defaults to a deterministic SHA-256 hash of the request body. This
     means: same body -> same key -> the server dedupes if you hit a transient
     network error and the caller retries. Pass `idempotency_key=` explicitly
-    to override (e.g. when retrying intentionally with a new key).
+    to override (e.g. when retrying intentionally with a new key). `timeout`
+    is in seconds: an upload, which the server virus-checks, can need more
+    than the default.
 
     Use for any write where a duplicate would be a problem: sending email,
     creating an opportunity, charging a customer, firing an automation.
@@ -281,7 +284,7 @@ def idempotent_post(path: str, body: dict[str, Any] | None = None,
         body_bytes = json.dumps(body or {}, sort_keys=True).encode("utf-8")
         idempotency_key = "bos-" + hashlib.sha256(body_bytes).hexdigest()[:24]
     return _journaled("POST", path, body, lambda: _request(
-        "POST", path, params=params, body=body,
+        "POST", path, params=params, body=body, timeout=timeout,
         extra_headers={"Idempotency-Key": idempotency_key}))
 
 

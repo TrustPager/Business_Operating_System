@@ -34,7 +34,9 @@ Auth: TRUSTPAGER_API_KEY or ~/.claude/bos.json (see tools/trustpager_api.py).
 from __future__ import annotations
 
 import argparse
+import base64
 import html
+import mimetypes
 import json
 import re
 import sys
@@ -624,7 +626,64 @@ def build_payload(brief: dict[str, Any], args: argparse.Namespace) -> dict[str, 
         payload["thread_id"] = args.thread_id
     if args.raw_html:
         payload["raw_html"] = True
+    attach_ids = [i.strip() for i in (args.attach_id or [])]
+    for file_id in attach_ids:
+        if not UUID_RE.fullmatch(file_id):
+            raise BOSError(f"--attach-id '{file_id}' is not a file id.")
+    if attach_ids:
+        payload["attachments"] = [{"file_id": i} for i in attach_ids]
     return payload
+
+
+# The upload route takes up to 23 MB a file; an email carries up to 7 MB in all on
+# the workspace address and 10 MB through Gmail, which the server checks.
+MAX_UPLOAD_BYTES = 23 * 1024 * 1024
+UPLOAD_TIMEOUT_SECONDS = 180
+
+
+def attachment_files(args: argparse.Namespace) -> list[Path]:
+    """The --attach files, checked to exist before anything is uploaded or queued."""
+    files: list[Path] = []
+    for raw in args.attach or []:
+        f = Path(raw).expanduser()
+        if not f.is_file():
+            raise BOSError(f"--attach '{raw}' is not a file on this computer.")
+        size = f.stat().st_size
+        if size == 0:
+            raise BOSError(f"--attach '{raw}' is empty.")
+        if size > MAX_UPLOAD_BYTES:
+            raise BOSError(f"--attach '{raw}' is {size / 1048576:.1f} MB; one file can be 23 MB at most. "
+                           "Share a link to it instead.")
+        files.append(f)
+    return files
+
+
+def upload_attachment(f: Path) -> str:
+    """Upload one file to the workspace and return its file id.
+
+    The email then attaches it as { file_id }. A path on this computer means
+    nothing to the server, so a file is always uploaded first.
+    """
+    mime = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
+    body = {
+        "type": "document" if mime == "application/pdf" else "secure",
+        "name": f.name,
+        "mime_type": mime,
+        "base64": base64.b64encode(f.read_bytes()).decode("ascii"),
+        "folder": "Email attachments",
+    }
+    # The server virus-checks every upload; a large file or a waking backup scanner can take a minute or more.
+    result = idempotent_post(resolve_path("files", "POST", "create", path_contains="files/upload"), body=body,
+                             timeout=UPLOAD_TIMEOUT_SECONDS)
+    if isinstance(result, ApprovalPending):
+        raise BOSError(f"Uploading '{f.name}' is waiting for approval ({result.approval_url}, id "
+                       f"{result.approval_id}). Approve it, then run again with --attach-id <its file id> "
+                       "in place of --attach for that file. Nothing else was queued.")
+    data = _obj(result)
+    file_id = data.get("id") or data.get("file_id")
+    if not isinstance(file_id, str) or not UUID_RE.fullmatch(file_id):
+        raise BOSError(f"Uploading '{f.name}' gave back no file id. Nothing was queued.")
+    return file_id
 
 
 def pending_duplicate(paths: dict[str, str], payload: dict[str, Any]) -> str | None:
@@ -708,6 +767,11 @@ def main() -> int:
     parser.add_argument("--thread-id", default=None,
                         help="Reply inside this email thread (threads only when sent through a Gmail, "
                              "so pair it with --from-email).")
+    parser.add_argument("--attach", action="append", default=None, metavar="PATH",
+                        help="Attach this file from this computer (repeatable). It is uploaded to the "
+                             "workspace's files when the email is queued, then attached by its file id.")
+    parser.add_argument("--attach-id", action="append", default=None, metavar="FILE_ID",
+                        help="Attach a file already stored in the workspace, by its id (repeatable).")
     parser.add_argument("--raw-html", action="store_true",
                         help="Send the body exactly as written, without the workspace's branded layout.")
     parser.add_argument("--confirm", action="store_true",
@@ -752,7 +816,10 @@ def main() -> int:
 
         if args.subject:
             payload = build_payload(brief, args)
+            files = attachment_files(args)
             shown = {k: v for k, v in payload.items() if k != "html_body"}
+            if files:
+                shown["attach_files"] = [str(f) for f in files]
             if not args.confirm:
                 result = {"status": "show_only", "would_queue": shown,
                           "body_preview": _preview_text(payload["html_body"]), "flags": brief["flags"]}
@@ -767,6 +834,10 @@ def main() -> int:
                 sender = payload.get("from_email") or (brief["senders"]["company"].get("from_email") or "the workspace address")
                 print(f"  From:    {sender}")
                 print(f"  Subject: {payload['subject']}")
+                for f in files:
+                    print(f"  Attach:  {f.name} ({f.stat().st_size / 1048576:.1f} MB, uploaded when queued)")
+                for a in payload.get("attachments") or []:
+                    print(f"  Attach:  stored file {a['file_id']}")
                 if payload.get("opportunity_id"):
                     print(f"  Logged on: {(brief.get('opportunity') or {}).get('name')}")
                 print("  Body:")
@@ -776,6 +847,10 @@ def main() -> int:
                     print(f"  FLAG: {flag}")
                 print("Run again with --confirm to queue it in the workspace's approval queue.")
                 return 0
+            if files:
+                log(SKILL, f"uploading {len(files)} attachment(s) to the workspace...", quiet=quiet)
+                payload["attachments"] = (payload.get("attachments") or []) + [
+                    {"file_id": upload_attachment(f)} for f in files]
             log(SKILL, f"queueing the email to {payload['to_email']} for approval...", quiet=quiet)
             outcome = queue_email(paths, payload)
             outcome.update({"to": payload["to_email"], "subject": payload["subject"]})
