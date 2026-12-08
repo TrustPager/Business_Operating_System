@@ -77,6 +77,12 @@ connected Gmail (listed in the brief), `--thread-id <id>` replies inside that Gm
 thread, `--cc` / `--bcc` (repeatable), `--to <address>` overrides the contact's
 email, `--raw-html` sends a finished design without the branded layout.
 
+Attachments: `--attach <path>` (repeatable) uploads a file from this computer to the
+workspace's files when the email is queued and attaches it by its file id;
+`--attach-id <file id>` attaches a file already stored in the workspace. Never put a
+file path in the email itself: the server cannot read this computer, and the send
+is refused.
+
 ## Rules
 
 - Never `--confirm` before the person has said yes to the final wording.
